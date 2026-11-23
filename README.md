@@ -1,7 +1,11 @@
 # elk-tui
 
 A terminal UI for **ELK-BLEDOM** Bluetooth RGB LED controllers, with
-optional sync of an **AJAZZ AK820** keyboard's lighting.
+optional sync of an **AJAZZ AK820** keyboard's lighting. 
+
+The effect was originally intended to emulate Philips' Ambilight technology by placing an LED strip around the back of a monitor, then having the script watch the screen live and adjust the background color according to what is being shown on the monitor. The keyboard's LEDs sync to the strip and the script allows you to calibrate the colors between the two.
+
+The Bluetooth latency achieved is pretty decent, but I plan on exploring WiFi/USB options in the future, as well as different LED strips - a true Ambilight effect with multiple color zones is achievable. 
 
 | Page | What it does |
 |---|---|
