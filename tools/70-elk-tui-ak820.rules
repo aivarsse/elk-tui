@@ -1,0 +1,6 @@
+# Lets the logged-in user drive the AJAZZ AK820's lighting (its vendor HID
+# collection) without root. Install:
+#   sudo cp tools/70-elk-tui-ak820.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload && sudo udevadm trigger
+# then unplug and replug the keyboard.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="320f", ATTRS{idProduct}=="505b", TAG+="uaccess"

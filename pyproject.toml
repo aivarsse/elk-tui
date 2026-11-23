@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "elk-tui"
+version = "0.5.0"
+description = "Terminal UI for ELK-BLEDOM Bluetooth RGB LED controllers: colours, effects, music and movie sync"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "bleak>=0.20",
+    "windows-curses; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+screen = ["mss"]                 # movie mode on X11, Windows, macOS
+wayland = ["jeepney>=0.7"]       # movie mode on KDE / GNOME Wayland (plus GStreamer, see README)
+strip = ["pyserial"]             # addressable LED strip on an ESP32 over USB
+all = ["mss", "jeepney>=0.7", "pyserial"]
+test = ["pytest>=7", "pyte"]
+
+[project.scripts]
+elk-tui = "elk_tui.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["elk_tui*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not integration' -p no:cacheprovider"
+markers = [
+    "integration: needs external programs (cava, Xvfb, PipeWire, D-Bus); run with: pytest -m integration",
+    "ui: drives the curses UI in a pseudo-terminal (needs pyte)",
+]

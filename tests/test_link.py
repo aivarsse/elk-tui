@@ -1,0 +1,146 @@
+"""Link against a scriptable fake bleak (slow writes, failures, drops)."""
+import importlib.util
+import os
+import sys
+import threading
+import time
+
+import pytest
+from helpers import FAKES, wait_for
+
+from elk_tui.device import Link, Proto
+
+
+@pytest.fixture
+def fake():
+    spec = importlib.util.spec_from_file_location("bleak", os.path.join(FAKES, "fake_bleak.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    saved = sys.modules.get("bleak")
+    sys.modules["bleak"] = mod
+    mod.Cfg.reset()
+    yield mod.Cfg
+    if saved is None:
+        sys.modules.pop("bleak", None)
+    else:
+        sys.modules["bleak"] = saved
+
+
+@pytest.fixture
+def link(fake):
+    links = []
+
+    def make(**kw):
+        links.append(Link(**kw))
+        return links[-1]
+    yield make
+    for l in links:
+        l.close()
+
+
+P = Proto(0)
+
+
+def connected(l, timeout=5):
+    return wait_for(lambda: l.status.startswith("connected"), timeout)
+
+
+def test_flood_is_coalesced_and_final_value_lands(fake, link):
+    fake.write_delay = 0.03
+    l = link()
+    assert connected(l)
+    sent_at, lock, last = {}, threading.Lock(), [None]
+    counter = [0]
+
+    def flood():
+        for _ in range(3000):
+            with lock:
+                counter[0] += 1
+                n = counter[0]
+                p = P.color(n >> 16 & 255, n >> 8 & 255, n & 255)
+                sent_at[p], last[0] = time.monotonic(), p
+                l.send("mode", p)
+            time.sleep(0.0003)
+    threads = [threading.Thread(target=flood) for _ in range(3)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert wait_for(lambda: fake.writes and fake.writes[-1][1] == last[0])
+    latency = max(w - sent_at[p] for w, p in fake.writes if p in sent_at)
+    assert latency < 0.15 and len(fake.writes) < 100
+
+
+def test_failed_write_loses_nothing(fake, link):
+    l = link()
+    assert connected(l)
+    fake.write_fail_next = 1
+    l.send("power", P.power(True))
+    l.send("mode", P.color(1, 2, 3))
+    l.send("bri", P.brightness(42))
+    assert wait_for(lambda: {P.power(True), P.color(1, 2, 3), P.brightness(42)} <= {p for _, p in fake.writes}, 8)
+
+
+def test_reconnects_after_drops(fake, link):
+    fake.drop_after, fake.write_delay = 5, 0.01
+    l = link()
+    assert connected(l)
+    for i in range(200):
+        l.send("mode", P.color(i % 256, 0, 0))
+        time.sleep(0.005)
+    l.send("mode", P.color(9, 9, 9))
+    assert wait_for(lambda: fake.writes[-1][1] == P.color(9, 9, 9), 10) and fake.connects > 1
+
+
+def test_retries_scan_and_connect_failures(fake, link):
+    fake.scan_fail = fake.connect_fail = 2
+    l = link()
+    l.send("mode", P.color(7, 7, 7))
+    assert connected(l, 25) and wait_for(lambda: fake.writes and fake.writes[-1][1] == P.color(7, 7, 7))
+
+
+def test_wrong_saved_address_falls_back_to_name_scan(fake, link):
+    fake.known_address = "BE:00:00:00:00:01"
+    seen = []
+    l = link(address="11:22:33:44:55:66")
+    l.on_connect = seen.append
+    assert connected(l) and seen == ["BE:00:00:00:00:01"]
+
+
+def test_quit_during_scan_is_immediate(fake):
+    fake.scan_delay = 10
+    l = Link()
+    time.sleep(0.3)
+    t = time.monotonic()
+    l.close()
+    assert time.monotonic() - t < 0.5 and not l._thread.is_alive()
+
+
+def test_quit_while_connected_releases_the_device(fake):
+    l = Link()
+    assert connected(l)
+    l.close()
+    assert fake.disconnects == 1
+
+
+def test_demo_mode_needs_no_bluetooth():
+    l = Link(demo=True)
+    try:
+        l.send("mode", P.color(1, 2, 3))
+        assert wait_for(lambda: l.last_tx == P.color(1, 2, 3).hex(" "))
+    finally:
+        l.close()
+
+
+def test_writes_are_spaced_but_never_delayed_after_idle(fake, link):
+    l = link()
+    assert connected(l)
+    l.send("power", P.power(True))
+    l.send("bri", P.brightness(50))
+    l.send("mode", P.color(1, 1, 1))
+    assert wait_for(lambda: len(fake.writes) >= 3)
+    times = [t for t, _ in fake.writes[-3:]]
+    assert all(b - a >= l.MIN_GAP * 0.9 for a, b in zip(times, times[1:]))   # a batch is spaced out
+    time.sleep(0.1)                                                           # idle
+    t = time.monotonic()
+    l.send("mode", P.color(2, 2, 2))
+    assert wait_for(lambda: fake.writes[-1][1] == P.color(2, 2, 2))
+    assert fake.writes[-1][0] - t < 0.01                                      # no pause after idle
