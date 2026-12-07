@@ -200,12 +200,16 @@ class HidKeyboard:
                     if frame is None:
                         continue
                     now = time.monotonic()
-                    if frame is last and now - sent_at < KEEPALIVE:
+                    keepalive = frame is last
+                    if keepalive and now - sent_at < KEEPALIVE:
                         continue
                     for pkt in frame:
+                        if keepalive and self._frame is not last:
+                            break  # a new frame is waiting: send it now, not after this repeat
                         self._transact(fd, pkt)
-                    last, sent_at = frame, now
-                    frames += 1
+                    else:
+                        last, sent_at = frame, now
+                        frames += 1
                     if now - t_fps >= 1.0:
                         self.fps, frames, t_fps = frames / (now - t_fps), 0, now
                         self.status = f"connected: {self.path}, {self.fps:.0f} fps"

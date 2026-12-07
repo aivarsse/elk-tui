@@ -58,7 +58,7 @@ class _Stopping(Exception):
     """Raised inside the BLE loop when the app is quitting."""
 
 class Link:
-    MIN_GAP = 0.02  # s between two writes, so the controller is never flooded
+    MIN_GAP = 0.02  # s between two writes by default, so the controller is never flooded
 
     def __init__(self, address=None, name_prefix="ELK-BLE", demo=False):
         self.address = address
@@ -68,6 +68,7 @@ class Link:
         self.last_tx = ""
         self.on_connect = None  # callback(address), called from the BLE thread
         self.enabled = True     # False: stay disconnected (e.g. only the USB strip is used)
+        self.min_gap = self.MIN_GAP  # s between writes (setting "ble_gap")
         self._pending = {}
         self._lock = threading.Lock()
         self._loop = asyncio.new_event_loop()
@@ -114,6 +115,14 @@ class Link:
             items = list(self._pending.items())
             self._pending.clear()
         return items
+
+    def _take_one(self):
+        """The longest-waiting command kind with its newest payload, or None."""
+        with self._lock:
+            if not self._pending:
+                return None
+            kind = next(iter(self._pending))
+            return kind, self._pending.pop(kind)
 
     def _requeue(self, items):
         """Put back unsent commands, unless a newer one of the same kind is waiting."""
@@ -202,19 +211,25 @@ class Link:
                     self.on_connect(dev.address)
                 last_write = 0.0
                 while client.is_connected and not self._stop and not self._force_reconnect:
-                    batch = self._take()
-                    for i, (_, payload) in enumerate(batch):
-                        gap = self.MIN_GAP - (self._loop.time() - last_write)
-                        if gap > 0:
-                            await asyncio.sleep(gap)  # only when writes would come too close
-                        try:
-                            await client.write_gatt_char(CHAR_UUID, payload, response=False)
-                        except Exception:
-                            self._requeue(batch[i:])  # resend after reconnecting
-                            raise
-                        last_write = self._loop.time()
-                        self.last_tx = payload.hex(" ")
-                    await self._wait(1)
+                    if not self._pending:
+                        await self._wait(1)
+                        continue
+                    gap = self.min_gap - (self._loop.time() - last_write)
+                    if gap > 0:
+                        # Only when writes would come too close. Commands that arrive
+                        # meanwhile replace older ones of their kind, so the write
+                        # below always sends the newest colour, not a stale one.
+                        await asyncio.sleep(gap)
+                    item = self._take_one()
+                    if item is None:
+                        continue
+                    try:
+                        await client.write_gatt_char(CHAR_UUID, item[1], response=False)
+                    except Exception:
+                        self._requeue([item])  # resend after reconnecting
+                        raise
+                    last_write = self._loop.time()
+                    self.last_tx = item[1].hex(" ")
                 if not self._stop:
                     self.status = "disconnected, reconnecting..."
             except _Stopping:

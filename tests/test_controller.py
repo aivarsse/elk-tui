@@ -121,3 +121,10 @@ def test_device_and_screen_actions(ctl, settings):
 def test_current_effect_wraps(ctl, settings):
     settings.effect = len(EFFECTS) + 2
     assert ctl.current_effect() == EFFECTS[2]
+
+
+def test_ble_gap_reaches_the_link(ctl, settings):
+    ctl.set_ble_gap(12)
+    assert settings.ble_gap == 12 and ctl.link.min_gap == 0.012
+    ctl.set_ble_gap(1)
+    assert settings.ble_gap == 8                                     # clamped

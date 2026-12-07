@@ -263,3 +263,22 @@ def test_keyboard_calibration_and_shared_test_patch(kout, settings):
     ko.fill((0, 0, 255), time.monotonic())            # live colour is ignored while a patch shows
     assert t.frames[-1]["Space"] == (255, 128, 255)   # not warmed; still calibrated
     assert ko.shown[0] == (255, 255, 255)
+
+
+def test_new_frame_interrupts_a_keep_alive_repeat():
+    f = FakeAK820(echo_delay=0.02)                         # slow keyboard: a frame takes ~140 ms
+    kb = HidKeyboard(open_device=f.open)
+    kb.start()
+    try:
+        kb.send(frame_packets(colors((1, 1, 1))))
+        assert wait_for(lambda: len(f.packets) > 7, 3, step=0.001)   # the keep-alive repeat has begun
+        t = time.monotonic()
+        kb.send(frame_packets(colors((200, 0, 0))))
+        assert wait_for(lambda: f.slot(f.frames[-1][1], SLOT["Esc"]) == (200, 0, 0), 2)
+        took = f.frames[-1][0] - t
+        # Finishing the repeat first: ~0.26 s. Interrupting it: one chunk + one frame, ~0.16 s.
+        assert took < 0.21, took
+    finally:
+        kb.stop()
+        f.close()
+    assert not f.errors and f.overlap == 0

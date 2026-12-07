@@ -60,6 +60,7 @@ def main():
     locale.setlocale(locale.LC_ALL, "")
 
     link = Link(settings.address, args.name, args.demo)
+    link.min_gap = settings.ble_gap / 1000
     proto = Proto(settings.variant)
     night = NightLight()
     if settings.night_light:

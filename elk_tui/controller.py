@@ -84,6 +84,12 @@ class Controller:
     def toggle_variant(self):
         return self.set_variant(0 if self.settings.variant else 4)
 
+    def set_ble_gap(self, ms):
+        """Shortest time between two Bluetooth writes. Lower reacts faster, if the
+        controller keeps up (see README: Bluetooth latency)."""
+        self.set("ble_gap", ms)
+        self.link.min_gap = self.settings.ble_gap / 1000
+
     def reconnect(self):
         self.link.reconnect()
         return "Reconnecting..."

@@ -174,6 +174,8 @@ class SetupPage(Page):
             self.setting("Update rate", "rate", lo=5, hi=50, step=5, big=15, unit="/s", style="cyan"),
             Row("Night light", "toggle", lambda: s.night_light, c.set_night_light),
             Row("Night strength", "slider", lambda: s.night_strength, c.set_night_strength, unit="%", style="yellow"),
+            Row("Write gap", "slider", lambda: s.ble_gap, c.set_ble_gap, lo=8, hi=50, step=1, big=5,
+                unit="ms", style="cyan"),
             Row("Protocol", "choice", lambda: 0 if s.variant == 0 else 1,
                 lambda i: c.set_variant((0, 4)[i]), options=["0x00", "0x04"]),
             Row("Reconnect", "action", action=c.reconnect),

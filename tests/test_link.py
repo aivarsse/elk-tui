@@ -144,3 +144,32 @@ def test_writes_are_spaced_but_never_delayed_after_idle(fake, link):
     l.send("mode", P.color(2, 2, 2))
     assert wait_for(lambda: fake.writes[-1][1] == P.color(2, 2, 2))
     assert fake.writes[-1][0] - t < 0.01                                      # no pause after idle
+
+
+def test_write_after_the_gap_sends_the_newest_colour(fake, link):
+    """A colour that arrives while the link waits out the write gap replaces the
+    one that was waiting: the stale colour is never sent, the new one isn't late."""
+    l = link()
+    l.min_gap = 0.08
+    assert connected(l)
+    l.send("mode", P.color(1, 1, 1))
+    assert wait_for(lambda: fake.writes and fake.writes[-1][1] == P.color(1, 1, 1), step=0.001)
+    t0 = fake.writes[-1][0]
+    time.sleep(0.01)
+    l.send("mode", P.color(2, 2, 2))      # waits for the gap...
+    time.sleep(0.02)
+    l.send("mode", P.color(3, 3, 3))      # ...and is replaced by this one meanwhile
+    assert wait_for(lambda: fake.writes[-1][1] == P.color(3, 3, 3), 1)
+    assert P.color(2, 2, 2) not in [p for _, p in fake.writes]
+    assert fake.writes[-1][0] - t0 < 0.08 + 0.03                              # right after the gap
+
+
+def test_write_gap_follows_the_setting(fake, link):
+    l = link()
+    assert connected(l)
+    l.min_gap = 0.05
+    for i, kind in enumerate(("power", "bri", "spd", "mode")):   # different kinds: nothing coalesces
+        l.send(kind, P.brightness(i))
+    assert wait_for(lambda: len(fake.writes) >= 4 and fake.writes[-1][1] == P.brightness(3), 2)
+    times = [t for t, _ in fake.writes[-4:]]
+    assert all(b - a >= 0.05 * 0.9 for a, b in zip(times, times[1:]))

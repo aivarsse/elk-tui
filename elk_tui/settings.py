@@ -23,7 +23,7 @@ class Settings:
         music_mode=2, sensitivity=50, latency_ms=60, dynamics=True,
         screen_mode=0, smoothing=50, sat_boost=130, monitor=1,
         gain_r=100, gain_g=100, gain_b=100,
-        flash_limit=True, max_flashes=3, rate=25,
+        flash_limit=True, max_flashes=3, rate=25, ble_gap=20,
         tab=0, portal_token=None,
         night_light=True, night_strength=100,
         output_ble=True, output_strip=False, strip_port="auto", strip_baud=921600,
@@ -42,7 +42,7 @@ class Settings:
         speed=(0, 100), sensitivity=(0, 100),
         latency_ms=(0, 300), smoothing=(0, 100), sat_boost=(50, 200),
         monitor=(0, 16), gain_r=(0, 100), gain_g=(0, 100), gain_b=(0, 100),
-        max_flashes=(1, 10), rate=(5, 50), night_strength=(0, 100),
+        max_flashes=(1, 10), rate=(5, 50), ble_gap=(8, 50), night_strength=(0, 100),
         strip_baud=(9600, 4000000), leds_bottom=(0, 300), leds_right=(0, 300), leds_top=(0, 300),
         leds_left=(0, 300), strip_offset=(0, 1200), zone_depth=(5, 50), dark_glow=(0, 10),
     )

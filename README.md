@@ -9,7 +9,7 @@ optional sync of an **AJAZZ AK820** keyboard's lighting.
 | **F2 Effects** | Software effects (Breathing, Rainbow, Color fade, Candle, Strobe, Police, Lightning) and the controller's 22 built-in effects |
 | **F3 Music** | Lighting synced to audio through [cava](https://github.com/karlstav/cava): beat prediction, drop and breakdown detection |
 | **F4 Movie** | Screen colour sync. *Movie* ignores letterbox bars and dims with dark scenes; *Ambient* follows the screen quickly (desktop, games) |
-| **F5 Setup** | Flash limiter, KDE Night Light, update rate, protocol variant, device |
+| **F5 Setup** | Flash limiter, KDE Night Light, update rate, Bluetooth write gap, protocol variant, device |
 | **F7 Keys** | AK820 keyboard lighting |
 | **F8 Calibrate** | Make the controller and the keyboard show the same colours |
 
@@ -76,6 +76,31 @@ the neutral level the lights keep in dark scenes; 0 turns them off.
 On KDE / GNOME Wayland the desktop asks once what to share. Sharing just the
 video player's window (F4 *Pick source*) keeps panels and the desktop from
 colouring the light.
+
+## Bluetooth latency
+
+Most of the delay left is the Bluetooth connection: by default Linux talks
+to the controller only every 30–50 ms. To ask for 7.5–11.25 ms instead, add
+this to `/etc/bluetooth/main.conf` (values are in units of 1.25 ms; if an
+`[LE]` section already exists, add the two lines there):
+
+```ini
+[LE]
+MinConnectionInterval=6
+MaxConnectionInterval=9
+```
+
+```bash
+sudo systemctl restart bluetooth
+```
+
+This applies to every Bluetooth LE device the PC connects to. The controller
+can ask for a different interval; to see what was agreed, run `sudo btmon`
+while elk-tui connects and look for `Connection interval`.
+
+With a shorter interval, also try lowering *Write gap* (F5, default 20 ms),
+the shortest time between two commands. If the controller starts missing
+colours, raise it again.
 
 ## KDE Night Light
 
