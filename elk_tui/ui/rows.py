@@ -12,7 +12,7 @@ class Row:
     """One adjustable line on a page.
 
     kind:  "slider" (lo..hi), "choice" (index into options), "toggle", "action"
-    style: colour name for the slider bar ("red", "cyan", ...) or "hue"
+    style: color name for the slider bar ("red", "cyan", ...) or "hue"
     set / action may return a message for the status line.
     """
 

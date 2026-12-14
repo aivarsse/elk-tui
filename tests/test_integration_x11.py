@@ -45,7 +45,7 @@ def screen(settings):
     src.deactivate()
 
 
-def test_solid_colour(display, screen):
+def test_solid_color(display, screen):
     display("#0a40ff")
     screen.activate(time.monotonic())
     assert wait_for(lambda: screen.fps >= 10, 4), screen.status
@@ -72,51 +72,6 @@ def test_monitor_switch_and_cpu(display, screen, settings):
     assert (time.process_time() - cpu) / 4 < 0.5   # capturing 1080p must stay cheap
 
 
-def test_strip_gets_per_led_colours_from_the_screen(display, settings):
-    """Left half red, right half blue: through real capture, the engine and the
-    USB transport (a pseudo-terminal standing in for the ESP32)."""
-    pytest.importorskip("serial")
-    import select
-    from helpers import FakeLink, parse_adalight
-    from elk_tui.device import Proto
-    from elk_tui.engine import Engine
-    from elk_tui.layout import Layout
-    from elk_tui.output import Output
-    from elk_tui.strip import SerialStrip, StripOutput
-    master, slave = os.openpty()
-    settings.source, settings.screen_mode, settings.output_strip, settings.output_ble = "screen", 0, True, False
-    settings.leds_bottom, settings.leds_right, settings.leds_top, settings.leds_left = 16, 9, 16, 9
-    settings.strip_port = os.ttyname(slave)
-    display("#000000", "0,0,960,1080,#dc1e1e", "960,0,960,1080,#1e1ec8")
-    link, proto = FakeLink(), Proto(0)
-    output = Output(link, proto, settings)
-    engine = Engine(settings, output, link, proto)
-    transport = SerialStrip(settings)
-    engine.strip = StripOutput(transport, settings, output)
-    engine.add("screen", ScreenSource(settings, kick=engine.kick))
-    transport.start()
-    engine.start()
-    data = b""
-    try:
-        end = time.monotonic() + 4
-        while time.monotonic() < end:
-            if select.select([master], [], [], 0.05)[0]:
-                data += os.read(master, 65536)
-    finally:
-        engine.stop()
-        transport.stop()
-        os.close(master)
-        os.close(slave)
-    frames = parse_adalight(data)
-    assert len(frames) >= 2, f"only {len(frames)} frames"   # a still picture is re-sent about once a second
-    last = frames[-1]
-    for (side, t), (r, g, b) in zip(Layout.from_settings(settings).positions(), last):
-        if side == "left":
-            assert r > 150 and b < 80, (side, t, (r, g, b))
-        if side == "right":
-            assert b > 150 and r < 80, (side, t, (r, g, b))
-
-
 def test_probe_matches_the_grid(display):
     """probe() must read exactly the pixels probe_ref() takes from a grid, or
     a still picture would look like a cut."""
@@ -133,52 +88,33 @@ def test_probe_matches_the_grid(display):
         g.close()
 
 
-def test_keyboard_and_strip_follow_the_screen_together(display, settings):
-    """Left half red, right half blue: the strip (fake ESP32 on a pty) and the
-    AK820 (fake keyboard) get matching colours on each side."""
-    pytest.importorskip("serial")
-    import select
-    from helpers import FakeAK820, FakeLink, parse_adalight
+def test_keyboard_follows_the_screen(display, settings):
+    """Left half red, right half blue: through real capture and the engine, the
+    AK820 (fake keyboard) shows red on its left keys and blue on its right."""
+    from helpers import FakeAK820, FakeLink
     from elk_tui.device import Proto
     from elk_tui.engine import Engine
     from elk_tui.keyboard import AK820_KEYS, HidKeyboard, KeyboardOutput
-    from elk_tui.layout import Layout
     from elk_tui.output import Output
-    from elk_tui.strip import SerialStrip, StripOutput
-    master, slave = os.openpty()
     settings.source, settings.screen_mode, settings.output_ble = "screen", 0, False
-    settings.output_strip, settings.output_keyboard, settings.kbd_mode = True, True, "edge"
-    settings.leds_bottom, settings.leds_right, settings.leds_top, settings.leds_left = 16, 9, 16, 9
-    settings.strip_port = os.ttyname(slave)
+    settings.output_keyboard, settings.kbd_mode = True, "edge"
     display("#000000", "0,0,960,1080,#dc1e1e", "960,0,960,1080,#1e1ec8")
     fake = FakeAK820()
     link, proto = FakeLink(), Proto(0)
     output = Output(link, proto, settings)
     engine = Engine(settings, output, link, proto)
-    transport, kb = SerialStrip(settings), HidKeyboard(open_device=fake.open)
-    engine.strip = StripOutput(transport, settings, output)
+    kb = HidKeyboard(open_device=fake.open)
     engine.keyboard = KeyboardOutput(kb, settings, output)
     engine.add("screen", ScreenSource(settings, kick=engine.kick))
-    transport.start()
     kb.start()
     engine.start()
-    data = b""
     try:
-        end = time.monotonic() + 4
-        while time.monotonic() < end:
-            if select.select([master], [], [], 0.05)[0]:
-                data += os.read(master, 65536)
+        time.sleep(4)
     finally:
         engine.stop()
-        transport.stop()
         kb.stop()
         fake.close()
-        os.close(master)
-        os.close(slave)
-    strip = dict(zip(Layout.from_settings(settings).positions(), parse_adalight(data)[-1]))
     keys = {name: fake.slot(fake.frames[-1][1], slot) for slot, name, _, _ in AK820_KEYS}
-    left_led = next(c for (side, t), c in strip.items() if side == "bottom" and t < 0.2)
-    right_led = next(c for (side, t), c in strip.items() if side == "bottom" and t > 0.8)
-    assert left_led[0] > 150 and keys["Q"][0] > 150          # left: red on both
-    assert right_led[2] > 150 and keys["P"][2] > 150         # right: blue on both
+    assert keys["Q"][0] > 150 and keys["Q"][2] < 80          # left: red
+    assert keys["P"][2] > 150 and keys["P"][0] < 80          # right: blue
     assert not fake.errors and fake.overlap == 0

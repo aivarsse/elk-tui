@@ -1,16 +1,16 @@
-"""Screen source: Movie / Ambient colour from a capture backend."""
+"""Screen source: Movie / Ambient color from a capture backend."""
 import math
 import os
 import threading
 import time
 
 from ..color import clamp, hsv_rgb, lerp, rgb_hsv, to8
-from ..layout import Layout, key_regions, zone_regions
+from ..keyboard import AK820_KEYS
 from ..settings import Settings
 from .analyze import NEUTRAL, color_groups, find_crop, frame_diff, group_color, pick_group, probe_diff
 from .base import ScreenError
 from .capture import make_grabber
-from .zones import ZoneSet
+from .zones import ZoneSet, key_regions
 
 
 class ScreenSource:
@@ -22,7 +22,7 @@ class ScreenSource:
     PROBE_MIN_GAP = 0.010   # s: at most this often for probe-triggered captures
     MAX_FPS = 60      # cap for event-driven backends (portal): one analysis per new frame
     CUT = 0.15       # mean pixel change (0..1) between frames that counts as a scene cut
-    NOISE = 0.04     # colour differences below this (0..1) are flicker: fully smoothed
+    NOISE = 0.04     # color differences below this (0..1) are flicker: fully smoothed
 
     def __init__(self, settings, kick=lambda: None, capture="auto"):
         self.s = settings
@@ -39,14 +39,13 @@ class ScreenSource:
         self.target = None
         self.current = None
         self._cut = False       # a scene cut happened since the last tick: snap
-        self._choice = None     # dominant colour group being followed
-        self._losing_since = None  # when the followed colour stopped being the pick
+        self._choice = None     # dominant color group being followed
+        self._losing_since = None  # when the followed color stopped being the pick
         self._prev_rows = None
         self._crop_cand, self._crop_n = None, 0
         self._t = 0.0
         self.probe_hits = 0      # captures triggered early by the scene-cut probe
-        # Per-zone colours for the addressable strip and the keyboard:
-        self.zones = {"strip": ZoneSet(), "keys": ZoneSet()}
+        self.key_zones = ZoneSet()   # per-key colors for the keyboard
         self._stop = threading.Event()
         self._thread = None
 
@@ -60,7 +59,7 @@ class ScreenSource:
         self._stop.clear()
         self.target = self.current = None
         self._choice = self._prev_rows = None
-        self.zones = {"strip": ZoneSet(), "keys": ZoneSet()}
+        self.key_zones = ZoneSet()
         self.status = "starting capture..."
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
@@ -88,7 +87,7 @@ class ScreenSource:
         else:
             # Within a scene: flicker and grain (tiny differences) get the full
             # smoothing; real changes ease in quickly, so the light stays calm
-            # when the colour pick changes but the picture didn't cut.
+            # when the color pick changes but the picture didn't cut.
             k = (self.s.smoothing / 100) ** 1.5
             d = max(abs(a - b) for a, b in zip(tgt, self.current)) / 255
             tau = lerp(0.03, 1.5, k) if d < self.NOISE else lerp(0.03, 0.4, k)
@@ -100,7 +99,7 @@ class ScreenSource:
 
     def calmness(self):
         """(stick, persist) from the Smoothing setting: how much stronger another
-        colour must be, and for how long, before the light switches to it within
+        color must be, and for how long, before the light switches to it within
         a scene. Smoothing 50 %: twice as strong for 0.8 s. Scene cuts switch at once."""
         k = self.s.smoothing / 100
         if self.movie:
@@ -108,7 +107,7 @@ class ScreenSource:
         return lerp(1.1, 2.0, k), lerp(0.05, 0.75, k)
 
     def process_frame(self, rows, now):
-        """Analyse one captured frame (at time `now`) and update the target colour."""
+        """Analyze one captured frame (at time `now`) and update the target color."""
         if self.movie:
             # Letterbox changes must hold for 4 frames, so dark scenes don't flicker it.
             crop = find_crop(rows, self.crop)
@@ -126,9 +125,9 @@ class ScreenSource:
         stick, persist = self.calmness()
         pick = pick_group(groups, None if cut else self._choice, stick)
         if cut or self._choice is None:
-            self._choice, self._losing_since = pick, None  # new scene: pick its colour afresh
+            self._choice, self._losing_since = pick, None  # new scene: pick its color afresh
         elif self._choice != NEUTRAL and groups.strength[self._choice] == 0:
-            self._choice, self._losing_since = pick, None  # the colour left the screen
+            self._choice, self._losing_since = pick, None  # the color left the screen
         elif pick == self._choice:
             self._losing_since = None
         elif self._losing_since is None:
@@ -140,51 +139,32 @@ class ScreenSource:
         self.target = self._color(group_color(groups, self._choice), avg)
         if cut:
             self._cut = True
-        self._process_zones(rows, cut)
+        self._process_keys(rows, cut)
         return avg
 
-    @property
-    def pixel_target(self):
-        return self.zones["strip"].target
-
-    def _process_zones(self, rows, cut):
+    def _process_keys(self, rows, cut):
         s = self.s
+        if not s.output_keyboard or s.kbd_mode == "uniform":
+            self.key_zones.target = None
+            return
         gw, gh = len(rows[0]), len(rows)
         crop = self.crop if self.movie else (0, 0, 0, 0)
-        boost = s.sat_boost / 100
-        floor = s.dark_glow / 100
-        layout = Layout.from_settings(s) if s.output_strip else None
-        if layout is not None and layout.count:
-            self.zones["strip"].update(rows, ("strip", gw, gh, crop, layout, s.zone_depth),
-                                       lambda: zone_regions(layout.positions(), gw, gh, crop, s.zone_depth / 100),
-                                       boost, cut, floor)
-        else:
-            self.zones["strip"].target = None
-        if s.output_keyboard and s.kbd_mode != "uniform":
-            from ..keyboard import AK820_KEYS
-            self.zones["keys"].update(rows, ("keys", gw, gh, crop, s.kbd_mode, s.zone_depth),
-                                      lambda: key_regions(AK820_KEYS, gw, gh, crop, s.kbd_mode, s.zone_depth / 100),
-                                      boost, cut, floor)
-        else:
-            self.zones["keys"].target = None
-
-    def _zone_taus(self):
-        k = (self.s.smoothing / 100) ** 1.5
-        t_noise, t_scene = lerp(0.03, 1.5, k), lerp(0.03, 0.4, k)
-        return (t_noise * 0.3, t_scene * 0.3) if not self.movie else (t_noise, t_scene)
-
-    def tick_pixels(self, now, count):
-        """Per-LED colours for the strip, smoothed like tick(); None if not available."""
-        return self.zones["strip"].tick(now, count, *self._zone_taus(), self.NOISE)
+        self.key_zones.update(rows, (gw, gh, crop, s.kbd_mode, s.zone_depth),
+                              lambda: key_regions(AK820_KEYS, gw, gh, crop, s.kbd_mode, s.zone_depth / 100),
+                              s.sat_boost / 100, cut, s.dark_glow / 100)
 
     def tick_keys(self, now, count):
-        """Per-key colours for the keyboard (edge / screen modes); None in uniform mode."""
-        return self.zones["keys"].tick(now, count, *self._zone_taus(), self.NOISE)
+        """Per-key colors for the keyboard, smoothed like tick(); None in uniform mode."""
+        k = (self.s.smoothing / 100) ** 1.5
+        t_noise, t_scene = lerp(0.03, 1.5, k), lerp(0.03, 0.4, k)
+        if not self.movie:
+            t_noise, t_scene = t_noise * 0.3, t_scene * 0.3
+        return self.key_zones.tick(now, count, t_noise, t_scene, self.NOISE)
 
     def _color(self, rgb, avg):
         h, s, v = rgb_hsv(rgb)
         s = min(1.0, s * self.s.sat_boost / 100)
-        floor = self.s.dark_glow / 100                    # same floor as the strip's/keyboard's zones
+        floor = self.s.dark_glow / 100                    # same floor as the keyboard's keys
         if self.movie:
             level = clamp(avg * 1.8, floor, 1.0)          # dark scene -> dim room
         else:

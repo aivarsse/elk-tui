@@ -17,7 +17,7 @@ def test_white_balance_gains(settings):
     assert link.last("mode") == Proto(0).color(200, 100, 0)
 
 
-def test_unchanged_colour_is_resent_only_every_2s(settings):
+def test_unchanged_color_is_resent_only_every_2s(settings):
     link, out = make(settings)
     for i in range(100):
         out.emit((10, 20, 30), i * 0.04)
@@ -82,11 +82,11 @@ def test_calibration_dim_bends_only_low_levels(settings):
 
 def test_calibration_gain_and_black_cutoff(settings):
     from elk_tui.output import Calibration
-    settings.strip_gain_g, settings.strip_black = 50, 12
-    cal = Calibration(settings, "strip_")
+    settings.gain_g, settings.black = 50, 12
+    cal = Calibration(settings, "")
     assert cal((200, 200, 200)) == (200, 100, 200)
     assert cal((12, 10, 3)) == (0, 0, 0) and cal((13, 0, 0)) == (13, 0, 0)
-    settings.strip_black = 0                           # settings are re-read every call
+    settings.black = 0                                 # settings are re-read every call
     assert cal((12, 10, 3)) == (12, 5, 3)
 
 

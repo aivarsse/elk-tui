@@ -1,6 +1,6 @@
-"""Music source: cava bars -> beat analysis -> colour.
+"""Music source: cava bars -> beat analysis -> color.
 
-The colour of each mode is a small function of a `Visual` snapshot; to add a
+The color of each mode is a small function of a `Visual` snapshot; to add a
 mode, write one and add it to RENDERERS. Drops and breakdowns (Dynamics) are
 applied on top of whichever mode is active.
 """
@@ -16,7 +16,7 @@ from .color import base_rgb, clamp, hsv_rgb, mix, scale, to8
 from .settings import Settings
 
 FLOOR = 0.03           # lights never go fully dark
-GOLDEN = 0.6180339887  # hue step per beat: consecutive colours stay far apart
+GOLDEN = 0.6180339887  # hue step per beat: consecutive colors stay far apart
 
 
 def level(x):
@@ -26,8 +26,8 @@ def level(x):
 
 @dataclass
 class Visual:
-    """What a mode's colour function gets each frame (levels are 0..1)."""
-    base: tuple   # the user's colour
+    """What a mode's color function gets each frame (levels are 0..1)."""
+    base: tuple   # the user's color
     bass: float
     mid: float
     high: float
@@ -53,20 +53,20 @@ def spectrum(v):
 
 
 RENDERERS = {"Pulse": pulse, "Beat flash": beat_flash, "Hue on beat": hue_on_beat, "Spectrum": spectrum}
-MULTICOLOUR = {"Hue on beat", "Spectrum"}  # modes whose breakdown drift changes hue
+MULTICOLOR = {"Hue on beat", "Spectrum"}  # modes whose breakdown drift changes hue
 
 
 def drop_look(v, white):
-    """Every beat a new colour at full level, plus a white burst as the drop hits."""
+    """Every beat a new color at full level, plus a white burst as the drop hits."""
     rgb = hsv_rgb(v.hue, 1.0, level(max(v.flash, 0.5 * v.env)))
     return mix(rgb, (255, 255, 255), white) if white > 0.01 else rgb
 
 
 def breakdown_look(v, mode, drift, now):
-    """A slowly drifting colour that breathes, so the room stays alive without a kick."""
+    """A slowly drifting color that breathes, so the room stays alive without a kick."""
     breath = (1 - math.cos(2 * math.pi * now / 6.0)) / 2
     amb = 0.06 + 0.22 * breath + 0.25 * v.mid
-    if mode in MULTICOLOUR:
+    if mode in MULTICOLOR:
         return hsv_rgb(v.hue + drift, 0.85, amb)
     return scale(v.base, amb)
 
@@ -78,7 +78,6 @@ class Music:
         self.s = settings
         self.kick = kick
         self.cava = Cava(self.on_frame, **cava_kwargs)
-        self.gain = BandGain()
         self.onsets = OnsetDetector()
         self.tracker = BeatTracker()
         self.sections = Sections()
@@ -86,7 +85,6 @@ class Music:
         self.bars = []
         self.out = None
         self.beats = 0          # detected onsets
-        self.fired = 0          # shown beats (predicted or detected)
         self._active = False
         self._lock = threading.Lock()  # on_frame (cava thread) vs reset (engine thread)
         self._reset()
@@ -141,7 +139,7 @@ class Music:
             self.kick()  # send right away instead of waiting for the next engine tick
 
     def process(self, bars, now):
-        """Analyse one frame of bars (0..1) at time `now` and update `out`.
+        """Analyze one frame of bars (0..1) at time `now` and update `out`.
         Returns True when a beat is shown. Usable without cava (tests, replays)."""
         s = self.s
         dt = clamp(now - self._t, 0.001, 0.1)
@@ -163,7 +161,6 @@ class Music:
 
         fire = self.scheduler.update(now, detected, self.tracker, locked, s.latency_ms / 1000)
         if fire:
-            self.fired += 1
             self._flash = 1.0
             self._hue = (self._hue + GOLDEN) % 1.0
         self._flash *= 0.5 ** (dt / 0.1)

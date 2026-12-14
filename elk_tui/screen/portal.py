@@ -92,7 +92,7 @@ class PortalGrabber:
         except ScreenError:
             sources = 1
         # 1 = monitor, 2 = window. Offering windows lets you share just the video
-        # player, so panels and the desktop don't colour the light.
+        # player, so panels and the desktop don't color the light.
         types = 3 if sources & 2 else 1
         sender = conn.unique_name[1:].replace(".", "_")
 
@@ -206,7 +206,7 @@ class PortalGrabber:
         with self._cond:
             self._cond.notify_all()  # wake the capture loop so it sees the end
         err = proc.stderr.read().decode(errors="replace").strip().splitlines()
-        line = next((l for l in err if l.startswith("ERROR")), err[0] if err else f"exit code {proc.returncode}")
+        line = next((ln for ln in err if ln.startswith("ERROR")), err[0] if err else f"exit code {proc.returncode}")
         self._ended = line.rsplit("error: ", 1)[-1]  # "...: stream error: target not found" -> "target not found"
 
     def wait_frame(self, timeout):

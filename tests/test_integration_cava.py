@@ -61,7 +61,9 @@ def test_tempo_lock_and_latency(music):
 def test_breakdown_and_drop(music):
     m, log, t0 = music("9k,7p,8k", dynamics=True)
     time.sleep(21)
-    first = lambda s, after: next((t - t0 for t, st in log["states"] if st == s and t - t0 > after), None)
+
+    def first(state, after):
+        return next((t - t0 for t, st in log["states"] if st == state and t - t0 > after), None)
     assert 10.5 < first("breakdown", 5) < 13.5
     assert 16 < first("drop", 12) < 18.5
 

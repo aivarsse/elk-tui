@@ -1,16 +1,17 @@
-"""Curses drawing: text, bars, colour swatches. Turns style names into attributes."""
+"""Curses drawing: text, bars, color swatches. Turns style names into attributes."""
 import curses
 
 from ..color import clamp, hsv_rgb
 
-CUBE = [0, 95, 135, 175, 215, 255]  # xterm-256 colour cube levels
+CUBE = [0, 95, 135, 175, 215, 255]  # xterm-256 color cube levels
 PAIRS = {"red": 1, "green": 2, "blue": 3, "yellow": 4, "cyan": 5, "magenta": 8}
 SWATCH_PAIR = 6
 HUE_PAIRS = 20  # first of the pairs used by the hue bar
 
 
 def xterm_index(rgb):
-    q = lambda v: min(range(6), key=lambda i: abs(CUBE[i] - v))
+    def q(v):
+        return min(range(6), key=lambda i: abs(CUBE[i] - v))
     r, g, b = rgb
     return 16 + 36 * q(r) + 6 * q(g) + q(b)
 

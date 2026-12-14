@@ -44,6 +44,6 @@ def test_every_row_and_info_line_works(ctl, settings, Page):
 
 
 def test_source_label(settings):
-    assert source_label(settings) == "Colour"
+    assert source_label(settings) == "Color"
     settings.source, settings.music_mode = "music", 1
     assert source_label(settings) == "Music: Beat flash"

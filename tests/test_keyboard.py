@@ -1,4 +1,3 @@
-import os
 import time
 
 import pytest
@@ -203,7 +202,7 @@ def test_night_light_and_flash_limit(kout, settings):
     assert ko.limiter.limited_at > 0
 
 
-# ---- per-key colours from the screen ----
+# ---- per-key colors from the screen ----
 def frame(fn):
     return [[fn(i, j) for i in range(64)] for j in range(36)]
 
@@ -224,7 +223,7 @@ def test_keys_follow_the_picture(settings, mode):
         assert keys["F6"][0] > 150 and keys["Space"][2] > 150
 
 
-def test_uniform_mode_uses_the_single_colour(settings):
+def test_uniform_mode_uses_the_single_color(settings):
     from elk_tui.screen import ScreenSource
     settings.output_keyboard, settings.kbd_mode = True, "uniform"
     src = ScreenSource(settings)
@@ -260,7 +259,7 @@ def test_keyboard_calibration_and_shared_test_patch(kout, settings):
         kelvin = 3000
     ko.output.night = Night()
     ko.output.show_patch((255, 255, 255))
-    ko.fill((0, 0, 255), time.monotonic())            # live colour is ignored while a patch shows
+    ko.fill((0, 0, 255), time.monotonic())            # live color is ignored while a patch shows
     assert t.frames[-1]["Space"] == (255, 128, 255)   # not warmed; still calibrated
     assert ko.shown[0] == (255, 255, 255)
 

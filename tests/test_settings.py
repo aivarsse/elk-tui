@@ -58,15 +58,15 @@ def test_every_indexed_list_registers_its_length():
         assert key in Settings.RANGES, f"{key}: its module must call Settings.limit()"
 
 
-def test_text_settings_round_trip(tmp_path):
+def test_choice_settings_round_trip(tmp_path):
     path = tmp_path / "s.json"
     s = Settings(str(path))
-    s.strip_port = "/dev/ttyUSB1"
+    s.kbd_mode = "screen"
     s.save()
     s2 = Settings(str(path))
     s2.load()
-    assert s2.strip_port == "/dev/ttyUSB1"
-    path.write_text('{"strip_port": 5, "strip_start": "middle"}')
+    assert s2.kbd_mode == "screen"
+    path.write_text('{"kbd_mode": "middle", "cal_device": "strip"}')
     s3 = Settings(str(path))
     s3.load()
-    assert (s3.strip_port, s3.strip_start) == ("auto", "bottom-left")
+    assert (s3.kbd_mode, s3.cal_device) == ("edge", "ble")

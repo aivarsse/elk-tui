@@ -16,9 +16,9 @@ from .settings import Settings
 MODE_KEYS = {"effect": "effect", "music": "music_mode", "screen": "screen_mode"}
 
 # Calibration: settings prefix of each device, and the test patches.
-CAL_PREFIX = {"ble": "", "strip": "strip_", "kb": "kb_"}
-PATCHES = [("Live", None), ("White", (255, 255, 255)), ("Grey 50%", (128, 128, 128)),
-           ("Grey 10%", (26, 26, 26)), ("Grey 4%", (10, 10, 10)), ("Red", (255, 0, 0)),
+CAL_PREFIX = {"ble": "", "kb": "kb_"}
+PATCHES = [("Live", None), ("White", (255, 255, 255)), ("Gray 50%", (128, 128, 128)),
+           ("Gray 10%", (26, 26, 26)), ("Gray 4%", (10, 10, 10)), ("Red", (255, 0, 0)),
            ("Green", (0, 255, 0)), ("Blue", (0, 0, 255)), ("Black", (0, 0, 0))]
 # The patch to judge each calibration setting on (used when none is chosen).
 AUTO_PATCH = {"gain": 1, "dim": 3, "black": 4}
@@ -26,7 +26,7 @@ AUTO_PATCH = {"gain": 1, "dim": 3, "black": 4}
 
 class Controller:
     def __init__(self, settings, link, proto, output, engine, music, screen, night=None,
-                 strip=None, strip_out=None, keyboard=None, kb_out=None):
+                 keyboard=None, kb_out=None):
         self.settings = settings
         self.link = link
         self.proto = proto
@@ -35,18 +35,16 @@ class Controller:
         self.music = music
         self.screen = screen
         self.night = night
-        self.strip = strip            # SerialStrip (USB transport), optional
-        self.strip_out = strip_out    # StripOutput, optional
         self.keyboard = keyboard      # HidKeyboard (USB transport), optional
         self.kb_out = kb_out          # KeyboardOutput, optional
         self.patch_index = 0          # calibration test patch (see PATCHES), not saved
 
-    # ---- plain settings -------------------------------------------------
+    # ---- plain settings ----
     def set(self, key, value):
         """Set a setting that needs no side effects, validated and clamped."""
         setattr(self.settings, key, Settings.clean(key, value))
 
-    # ---- device -----------------------------------------------------------
+    # ---- device ----
     def on_connect(self, address):
         """Called by Link after (re)connecting: remember the device, restore its state."""
         self.settings.address = address
@@ -58,7 +56,7 @@ class Controller:
         self.link.send("power", self.proto.power(s.power))
         self.output.invalidate()
         if s.power:
-            self.engine.refresh()  # re-send the current colour / effect
+            self.engine.refresh()  # re-send the current color / effect
         return f"Power {'on' if s.power else 'off'}"
 
     def toggle_power(self):
@@ -100,7 +98,7 @@ class Controller:
         self.link.reconnect()
         return "Forgot the saved device; scanning by name"
 
-    # ---- colour -----------------------------------------------------------
+    # ---- color ----
     def set_hsv(self, h=None, s=None, v=None):
         if h is not None:
             self.set("hue", float(h))
@@ -115,7 +113,7 @@ class Controller:
         if v == 0:
             return self.set_hsv(v=0)           # black: keep hue and saturation
         if s == 0:
-            return self.set_hsv(s=0, v=v * 100)  # grey: keep hue
+            return self.set_hsv(s=0, v=v * 100)  # gray: keep hue
         return self.set_hsv(h * 360, s * 100, v * 100)
 
     def set_rgb_channel(self, channel, value):
@@ -137,9 +135,9 @@ class Controller:
                 raise ValueError
             rgb = [int(raw[i:i + 2], 16) for i in (0, 2, 4)]
         except ValueError:
-            return f"Invalid hex colour: {text.strip()!r}"
+            return f"Invalid hex color: {text.strip()!r}"
         self.set_rgb(rgb)
-        return f"Colour set to #{raw.upper()}"
+        return f"Color set to #{raw.upper()}"
 
     def toggle_view(self):
         self.settings.view = "rgb" if self.settings.view == "hsv" else "hsv"
@@ -147,12 +145,12 @@ class Controller:
     def _color_changed(self):
         msg = None
         if self.settings.source == "effect" and self.current_effect()[1] is not None:
-            self.engine.set_source("color")  # a built-in effect would hide the colour
-            msg = "Switched from built-in effect to colour"
+            self.engine.set_source("color")  # a built-in effect would hide the color
+            msg = "Switched from built-in effect to color"
         self.engine.kick()
         return msg
 
-    # ---- sources: colour / effect / music / screen --------------------------
+    # ---- sources: color / effect / music / screen ----
     def current_effect(self):
         return EFFECTS[self.settings.effect % len(EFFECTS)]
 
@@ -187,49 +185,13 @@ class Controller:
             self.engine.refresh()  # restarts capture, which shows the dialog
         return "The desktop will ask what to share: a screen or just the player window"
 
-    # ---- outputs: Bluetooth controller / USB strip -------------------------
+    # ---- Bluetooth controller output ----
     def set_output_ble(self, on):
         self.set("output_ble", bool(on))
         self.link.set_enabled(self.settings.output_ble)
         return f"Bluetooth controller {'on' if self.settings.output_ble else 'off'}"
 
-    def set_output_strip(self, on):
-        was = self.settings.output_strip
-        self.set("output_strip", bool(on))
-        if self.strip is not None:
-            if self.settings.output_strip:
-                self.strip.start()
-            elif was and self.strip_out is not None:
-                self.strip.stop(self.strip_out.count)  # LEDs off
-        if self.strip_out is not None:
-            self.strip_out.invalidate()
-        self.engine.kick()
-        return f"USB strip {'on' if self.settings.output_strip else 'off'}"
-
-    def set_strip(self, key, value):
-        """Layout and sampling settings of the strip (LED counts, start, direction, ...)."""
-        self.set(key, value)
-        if self.strip_out is not None:
-            self.strip_out.invalidate()
-        self.engine.kick()
-
-    def set_strip_port(self, port):
-        self.set("strip_port", port)
-        if self.strip is not None and self.settings.output_strip:
-            self.strip.stop()
-            self.strip.start()
-        return f"Strip port: {port}"
-
-    def test_layout(self):
-        if self.strip_out is None or not self.settings.output_strip:
-            return "Turn on the USB strip first"
-        if self.strip_out.count == 0:
-            return "Set the number of LEDs per side first"
-        self.strip_out.test(8.0)
-        self.engine.kick()
-        return "Layout test: bottom red, right green, top blue, left white; first LED yellow"
-
-    # ---- AK820 keyboard ---------------------------------------------------
+    # ---- AK820 keyboard ----
     def set_output_keyboard(self, on):
         self.set("output_keyboard", bool(on))
         if self.keyboard is not None:
@@ -244,7 +206,7 @@ class Controller:
     def set_kbd_mode(self, mode):
         self.set("kbd_mode", mode)
         self.engine.kick()
-        return {"uniform": "Keyboard: one colour, like the controller",
+        return {"uniform": "Keyboard: one color, like the controller",
                 "edge": "Keyboard: continues the bottom edge of the picture",
                 "screen": "Keyboard: a tiny copy of the picture"}[self.settings.kbd_mode]
 
@@ -255,9 +217,9 @@ class Controller:
         self.engine.kick()
         return "Keyboard test: a rainbow from left to right"
 
-    # ---- night light ------------------------------------------------------
+    # ---- night light ----
     def set_night_light(self, on):
-        """Follow KDE's night light: warm every colour to its current temperature."""
+        """Follow KDE's night light: warm every color to its current temperature."""
         self.set("night_light", bool(on))
         if self.night is not None:
             (self.night.start if self.settings.night_light else self.night.stop)()
@@ -269,17 +231,16 @@ class Controller:
         self.set("night_strength", pct)
         self.engine.kick()
 
-    # ---- calibration ------------------------------------------------------
+    # ---- calibration ----
     def set_patch(self, index):
         """Show test patch `index` (see PATCHES) on every output at once; 0 = live."""
         self.patch_index = index % len(PATCHES)
         name, rgb = PATCHES[self.patch_index]
         self.output.show_patch(rgb)
-        for out in (self.strip_out, self.kb_out):
-            if out is not None:
-                out.invalidate()
+        if self.kb_out is not None:
+            self.kb_out.invalidate()
         self.engine.kick()
-        return "Live colours" if rgb is None else f"Test patch: {name} on every light (2 min)"
+        return "Live colors" if rgb is None else f"Test patch: {name} on every light (2 min)"
 
     def patch_choice(self):
         """Index of the patch showing now (0 once it has timed out)."""
@@ -297,10 +258,6 @@ class Controller:
         index = self.patch_choice() or AUTO_PATCH[name.split("_")[0]]
         self.set_patch(index)  # (re)starts the patch's timer
 
-    def set_gain(self, channel, pct):
-        """channel: 'r', 'g' or 'b' (of the chosen device)."""
-        self.set_cal(f"gain_{channel}", pct)
-
     def reset_cal(self):
         dev = self.settings.cal_device
         for k in Calibration(self.settings, CAL_PREFIX[dev]).keys():
@@ -310,4 +267,4 @@ class Controller:
 
     @staticmethod
     def device_name(dev):
-        return {"ble": "Bluetooth controller", "strip": "USB strip", "kb": "keyboard"}[dev]
+        return {"ble": "Bluetooth controller", "kb": "keyboard"}[dev]

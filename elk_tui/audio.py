@@ -132,6 +132,7 @@ class Cava:
         else:
             self.status = f"cava exited: {why}"
 
+
 def _unlink(path):
     try:
         os.unlink(path)

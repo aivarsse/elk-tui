@@ -19,6 +19,7 @@ def capture_order(prefer="auto"):
         return ["portal"]          # these compositors don't offer wlroots screencopy
     return ["grim", "portal"]      # wlroots (Sway, Hyprland, ...): grim needs no dialog
 
+
 def make_grabber(settings, stop=None, set_status=lambda m: None, prefer="auto"):
     stop = stop or threading.Event()
     errors = []

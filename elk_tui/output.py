@@ -1,4 +1,4 @@
-"""Final stage for every colour: night light, flash limiter, calibration, de-duplication."""
+"""Final stage for every color: night light, flash limiter, calibration, de-duplication."""
 import collections
 import math
 import threading
@@ -12,7 +12,7 @@ class FlashLimiter:
     """Holds back luminance jumps beyond `max_flashes` per second (WCAG-style cap).
 
     Works on a luminance value (0..1) and returns the factor to scale the
-    light by, so it serves a single colour and a whole strip alike."""
+    light by, so it serves a single color and a whole keyboard alike."""
     FLASH_DELTA = 0.2   # luminance jump (0..1) within 250 ms that counts as a flash
 
     def __init__(self, settings):
@@ -55,12 +55,12 @@ DIM_REF = 0.1   # the level (10%) at which a channel's "dim" setting is judged
 
 
 class Calibration:
-    """Per-device colour correction, so different lights show the same colour.
+    """Per-device color correction, so different lights show the same color.
 
     LEDs differ in two ways: at full level (one channel is stronger: fixed by
     the channel's *gain*, judged on white) and at low levels (a channel that
     is weak at full power can dominate when dim, e.g. a reddish glow: fixed by
-    the channel's *dim* setting, judged on 10% grey). "dim" is how bright the
+    the channel's *dim* setting, judged on 10% gray). "dim" is how bright the
     channel is at 10% level, in % of linear; it is applied as a per-channel
     gamma, so full level is unchanged. Inputs at or below *black* go fully
     off. Settings keys are prefix + gain_r/g/b, dim_r/g/b, black."""
@@ -95,14 +95,13 @@ class Calibration:
         return (lr[r], lg[g], lb[b])
 
     def frame(self, colors):
-        """Calibrate a list of 8-bit colours (one lookup of the settings per frame)."""
+        """Calibrate a list of 8-bit colors (one lookup of the settings per frame)."""
         lr, lg, lb = self._tables()
         cut = self._black
         return [(0, 0, 0) if max(r, g, b) <= cut else (lr[r], lg[g], lb[b]) for r, g, b in colors]
 
 
 class Output:
-    FLASH_DELTA = FlashLimiter.FLASH_DELTA
     PATCH_SECONDS = 120.0
 
     def __init__(self, link, proto, settings, night=None):
@@ -110,20 +109,17 @@ class Output:
         self.night = night       # NightLight (or anything with .kelvin), optional
         self.proto = proto
         self.s = settings
-        self.shown = None        # what the strip shows (before calibration); None = built-in effect
+        self.shown = None        # what the controller shows (before calibration); None = built-in effect
         self.limiter = FlashLimiter(settings)
         self._sent = None
         self._sent_at = 0.0
         self.cal = Calibration(settings, "")   # the Bluetooth controller's calibration
-        self._patch = (None, 0.0)              # (test colour, until): shown on every output
+        self._patch = (None, 0.0)              # (test color, until): shown on every output
         self._lock = threading.Lock()
 
     @property
     def limited_at(self):
         return self.limiter.limited_at
-
-    def calibrate(self, rgb):
-        return self.cal(rgb)
 
     def night_kelvin(self):
         """The night light temperature being applied, or None."""
@@ -135,14 +131,14 @@ class Output:
         return tint(rgb, k, self.s.night_strength / 100) if k else rgb
 
     def show_patch(self, rgb, seconds=PATCH_SECONDS):
-        """Show a calibration test colour on every output (None: back to live).
+        """Show a calibration test color on every output (None: back to live).
         Patches skip the night light and the flash limiter, so what is compared
         is the lights themselves; each output still applies its own calibration."""
         self._patch = (rgb, time.monotonic() + seconds) if rgb is not None else (None, 0.0)
         self.invalidate()
 
     def patch(self, now):
-        """The calibration test colour while it is showing, else None."""
+        """The calibration test color while it is showing, else None."""
         rgb, until = self._patch
         return rgb if rgb is not None and now < until else None
 
@@ -159,7 +155,7 @@ class Output:
             patch = self.patch(now)
             rgb = to8(patch) if patch is not None else self._limit(self.warm(to8(rgb)), now)
             self.shown = rgb
-            cal = self.calibrate(rgb)
+            cal = self.cal(rgb)
             if (self._sent is not None and now - self._sent_at < 2.0
                     and sum(abs(a - b) for a, b in zip(cal, self._sent)) < 3):
                 return

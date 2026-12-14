@@ -32,6 +32,7 @@ BUILTIN_EFFECTS = [
     (0x9C, "Blink: white"),
 ]
 
+
 class Proto:
     def __init__(self, variant):
         self.variant = variant
@@ -54,8 +55,10 @@ class Proto:
     def speed(self, pct):
         return self._pkt(0x02, pct, 0x00, 0x00, 0x00, 0x00)
 
+
 class _Stopping(Exception):
     """Raised inside the BLE loop when the app is quitting."""
+
 
 class Link:
     MIN_GAP = 0.02  # s between two writes by default, so the controller is never flooded
@@ -67,7 +70,7 @@ class Link:
         self.status = "starting..."
         self.last_tx = ""
         self.on_connect = None  # callback(address), called from the BLE thread
-        self.enabled = True     # False: stay disconnected (e.g. only the USB strip is used)
+        self.enabled = True     # False: stay disconnected (e.g. only the keyboard is used)
         self.min_gap = self.MIN_GAP  # s between writes (setting "ble_gap")
         self._pending = {}
         self._lock = threading.Lock()
@@ -218,7 +221,7 @@ class Link:
                     if gap > 0:
                         # Only when writes would come too close. Commands that arrive
                         # meanwhile replace older ones of their kind, so the write
-                        # below always sends the newest colour, not a stale one.
+                        # below always sends the newest color, not a stale one.
                         await asyncio.sleep(gap)
                     item = self._take_one()
                     if item is None:

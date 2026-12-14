@@ -31,7 +31,7 @@ def test_locked_beats_fire_early_by_the_latency(settings, latency_ms):
 
 
 @pytest.mark.parametrize("mode", range(len(Music.MODES)))
-def test_every_mode_outputs_valid_colours(settings, mode):
+def test_every_mode_outputs_valid_colors(settings, mode):
     settings.music_mode = mode
     _, _, _, outs = play(settings, seconds=4)
     assert all(len(rgb) == 3 and all(0 <= c <= 255 for c in rgb) for _, rgb, _ in outs)

@@ -6,7 +6,7 @@ from ..color import PRESETS, clamp
 from .canvas import Canvas
 from .pages import PAGES, source_label
 
-HELP = ("Tab/F1-F8 page  ↑↓ select  ←→ adjust (Shift/H/L: big)  Enter apply  Space power",
+HELP = ("Tab/F1-F7 page  ↑↓ select  ←→ adjust (Shift/H/L: big)  Enter apply  Space power",
         "1-9 presets  # hex  c RGB/HSV  e effects  m music  f movie  r reconnect  q quit")
 
 # Single-key shortcuts -> Controller method (and arguments).
@@ -52,11 +52,7 @@ class App:
 
         cv.put(2, 2, f"Source: {source_label(s)}" + ("" if s.power else "  (power off)"), "bold")
         shown = ctl.output.shown if s.output_ble else None
-        strip_out = getattr(ctl, "strip_out", None)
-        if shown is None and s.output_strip and strip_out is not None and strip_out.shown:
-            px = strip_out.shown
-            shown = tuple(sum(c[i] for c in px) // len(px) for i in range(3))   # the strip's average
-        kb_out = getattr(ctl, "kb_out", None)
+        kb_out = ctl.kb_out
         if shown is None and s.output_keyboard and kb_out is not None and kb_out.shown:
             px = kb_out.shown
             shown = tuple(sum(c[i] for c in px) // len(px) for i in range(3))   # the keyboard's average
@@ -136,7 +132,7 @@ class App:
         elif ch in PRESETS:
             self.say(ctl.apply_preset(ch))
         elif ch == "#":
-            self.say(ctl.set_hex(self.cv.prompt("Hex colour (RRGGBB or RGB, Enter to apply): #", 7)))
+            self.say(ctl.set_hex(self.cv.prompt("Hex color (RRGGBB or RGB, Enter to apply): #", 7)))
         elif ch in SHORTCUTS:
             name, *args = SHORTCUTS[ch]
             self.say(getattr(ctl, name)(*args))

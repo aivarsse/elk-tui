@@ -1,4 +1,4 @@
-"""Screen colour sync (movie / ambient)."""
+"""Screen color sync (movie / ambient)."""
 from .base import ScreenError
 from .source import ScreenSource
 

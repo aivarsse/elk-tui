@@ -1,16 +1,25 @@
 import math
+import threading
+import time
 
 import pytest
 
 from elk_tui.color import rgb_hsv
 from elk_tui.screen import ScreenError, ScreenSource
-from elk_tui.screen.analyze import analyze_frame, dominant_color
+from elk_tui.screen.analyze import color_groups, find_crop, group_color, pick_group
 from elk_tui.screen.capture import capture_order, make_grabber
 from elk_tui.screen.wlroots import parse_ppm
 
 
 def grid(fn, w=64, h=36):
     return [[fn(i, j) for i in range(w)] for j in range(h)]
+
+
+def analyze_frame(rows, letterbox, prev_crop=(0, 0, 0, 0)):
+    """One frame, no history: (rgb, average brightness, crop)."""
+    crop = find_crop(rows, prev_crop) if letterbox else (0, 0, 0, 0)
+    groups = color_groups(rows, crop)
+    return group_color(groups, pick_group(groups)), groups.avg, crop
 
 
 LETTERBOX = grid(lambda i, j: (0, 0, 0) if j < 5 or j >= 31 else (230, 120, 20))
@@ -32,7 +41,7 @@ def test_pillarbox():
     assert analyze_frame(frame, True)[2] == (0, 0, 8, 8)
 
 
-def test_saturated_area_wins_over_grey():
+def test_saturated_area_wins_over_gray():
     frame = grid(lambda i, j: (20, 60, 255) if i < 13 and j < 8 else (128, 128, 128))
     h, s, _ = rgb_hsv(analyze_frame(frame, True)[0])
     assert 0.6 < h < 0.67 and s > 0.4
@@ -100,7 +109,7 @@ def test_flicker_stays_smoothed(settings):
     assert max(reds) - min(reds) <= 1
 
 
-def test_two_colours_never_blend_into_a_third(settings):
+def test_two_colors_never_blend_into_a_third(settings):
     """Red and blue sharing the screen: the light is red or blue, never purple,
     and doesn't flip while the boundary drifts."""
     src = ScreenSource(settings)
@@ -113,13 +122,13 @@ def test_two_colours_never_blend_into_a_third(settings):
     assert sum(1 for a, b in zip(hues, hues[1:]) if hue_dist(a, b) > 45) == 0
 
 
-def test_dominant_colour_is_on_screen():
+def test_dominant_color_is_on_screen():
     rows = grid(lambda i, j: RED if i < 32 else BLUE)
-    rgb, _, choice = dominant_color(rows)
+    rgb = analyze_frame(rows, False)[0]
     assert min(hue_dist(hue_deg(rgb), hue_deg(RED)), hue_dist(hue_deg(rgb), hue_deg(BLUE))) < 15
 
 
-def test_a_new_dominant_colour_takes_over(settings):
+def test_a_new_dominant_color_takes_over(settings):
     """A red character walks in and fills most of a blue frame: the light follows."""
     src = ScreenSource(settings)
     frames = []
@@ -132,7 +141,7 @@ def test_a_new_dominant_colour_takes_over(settings):
     assert switched - 3 < 2.5
 
 
-def test_stale_colour_is_dropped_when_others_take_turns(settings):
+def test_stale_color_is_dropped_when_others_take_turns(settings):
     """Red shrinks to a speck while yellow and cyan take turns being biggest:
     the light must not stay stuck on red."""
     src = ScreenSource(settings)
@@ -145,7 +154,7 @@ def test_stale_colour_is_dropped_when_others_take_turns(settings):
     assert hue_dist(hue_deg(out[-1][1]), hue_deg(RED)) > 30
 
 
-def test_near_grey_scene_gets_no_random_tint(settings):
+def test_near_gray_scene_gets_no_random_tint(settings):
     import random
     rnd = random.Random(2)
     src = ScreenSource(settings)
@@ -165,8 +174,6 @@ def test_calmness_follows_smoothing(settings):
 
 
 def test_portal_wait_frame_wakes_on_new_frames():
-    import threading
-    import time as _time
     from elk_tui.screen.portal import PortalGrabber
     g = object.__new__(PortalGrabber)                         # no D-Bus: only the frame signal
     g._cond, g._seq, g._seen, g._ended = threading.Condition(), 0, 0, None
@@ -175,11 +182,11 @@ def test_portal_wait_frame_wakes_on_new_frames():
         with g._cond:
             g._seq += 1
             g._cond.notify_all()
-    t = _time.monotonic()
-    assert g.wait_frame(0.05) is False and _time.monotonic() - t >= 0.05
+    t = time.monotonic()
+    assert g.wait_frame(0.05) is False and time.monotonic() - t >= 0.05
     threading.Timer(0.02, frame).start()
-    t = _time.monotonic()
-    assert g.wait_frame(1.0) is True and _time.monotonic() - t < 0.2
+    t = time.monotonic()
+    assert g.wait_frame(1.0) is True and time.monotonic() - t < 0.2
     frame()                                                   # arrives while nobody is waiting
     assert g.wait_frame(0.0) is True                          # not lost
     assert g.wait_frame(0.0) is False                         # and handed out only once
@@ -253,6 +260,7 @@ def test_probe_diff():
 
 class ProbeGrabber:
     """Stand-in for MssGrabber: the probe sees a cut after `cut_after` calls."""
+
     def __init__(self, cut_after):
         self.calls, self.cut_after = 0, cut_after
 
@@ -265,26 +273,24 @@ class ProbeGrabber:
 
 
 def test_probe_triggers_an_early_capture(settings):
-    import time as _time
     src = ScreenSource(settings)
     rows = solid((0, 0, 0))
-    t0 = _time.monotonic()
+    t0 = time.monotonic()
     src._wait_or_cut(ProbeGrabber(cut_after=2), t0, rows)
-    took = _time.monotonic() - t0
+    took = time.monotonic() - t0
     assert took < 0.6 / src.CAPTURE_FPS and src.probe_hits == 1   # well before the regular capture
 
 
 def test_no_cut_waits_for_the_regular_capture(settings):
-    import time as _time
     src = ScreenSource(settings)
-    t0 = _time.monotonic()
+    t0 = time.monotonic()
     src._wait_or_cut(ProbeGrabber(cut_after=10 ** 6), t0, solid((0, 0, 0)))
-    assert _time.monotonic() - t0 >= 0.9 / src.CAPTURE_FPS and src.probe_hits == 0
+    assert time.monotonic() - t0 >= 0.9 / src.CAPTURE_FPS and src.probe_hits == 0
 
 
 def test_dark_scene_glow_is_the_same_for_every_light(settings):
-    """A black screen: the controller's colour and every zone (strip LEDs, keys)
-    get the same neutral glow, not a hue made up from compression noise."""
+    """A black screen: the controller's color and every key zone get the same
+    neutral glow, not a hue made up from compression noise."""
     from elk_tui.screen.zones import zone_colors
     src = ScreenSource(settings)
     noisy_black = grid(lambda i, j: (3 + i % 3, 2, 6 + j % 4))   # bluish noise near black
@@ -296,10 +302,10 @@ def test_dark_scene_glow_is_the_same_for_every_light(settings):
     settings.dark_glow = 0
     assert src._color((0, 0, 0), 0.0) == (0, 0, 0)
     r, g, b = zone_colors(noisy_black, [(0, 16, 0, 9)], 1.3, 0.0)[0]
-    assert r == g == b and r <= 12                                    # dark grey, no tint
+    assert r == g == b and r <= 12                                    # dark gray, no tint
 
 
-def test_dim_but_real_colours_keep_their_hue(settings):
+def test_dim_but_real_colors_keep_their_hue(settings):
     from elk_tui.screen.zones import zone_colors
     navy = grid(lambda i, j: (10, 20, 70))
     r, g, b = zone_colors(navy, [(0, 64, 0, 36)], 1.3, 0.04)[0]

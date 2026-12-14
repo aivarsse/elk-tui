@@ -1,9 +1,9 @@
 """Follow the desktop's night light (KDE Plasma).
 
 KWin warms the picture after it is composited, so screen capture never sees
-it and the LEDs would stay cold. NightLight reads the current colour
+it and the LEDs would stay cold. NightLight reads the current color
 temperature from KWin over D-Bus (jeepney, imported lazily) and Output warms
-every colour to match.
+every color to match.
 
 The D-Bus names changed between Plasma versions, so the known candidates are
 tried in order and the temperature property is found by name.
@@ -42,7 +42,7 @@ def kelvin_factors(kelvin):
 
 
 def tint(rgb, kelvin, strength=1.0):
-    """Warm (or cool) a colour to `kelvin`; strength 0..1 blends from none to full."""
+    """Warm (or cool) a color to `kelvin`; strength 0..1 blends from none to full."""
     return to8(c * (1 - strength * (1 - f)) for c, f in zip(rgb, kelvin_factors(kelvin)))
 
 
