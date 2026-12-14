@@ -1,4 +1,4 @@
-"""Frame analysis: letterbox detection, scene cuts and colour choice. Pure logic, no I/O.
+"""Frame analysis: letterbox detection, scene cuts and color choice. Pure logic, no I/O.
 
 Frames are grids of (r, g, b) tuples, about 64 pixels wide.
 """
@@ -6,10 +6,10 @@ import colorsys
 
 DARK = 0.07 * 255      # rows/columns darker than this are letterbox bars
 HUE_BINS = 24          # 15° each
-NEUTRAL = -1           # "no dominant colour": greys, whites, near-grey scenes
+NEUTRAL = -1           # "no dominant color": grays, whites, near-gray scenes
 MIN_SAT = 0.2          # pixels less saturated than this count as neutral
 NEUTRAL_WEIGHT = 0.04  # a neutral pixel's weight relative to a fully saturated one
-STICK = 2.0            # default: another colour must be this much stronger to take over
+STICK = 2.0            # default: another color must be this much stronger to take over
 
 
 def find_crop(rows, prev_crop=(0, 0, 0, 0)):
@@ -51,19 +51,19 @@ class Groups:
 
 
 _CLASS = {}          # exact (r, g, b) -> (group, weight, brightness); see _classify
-_CLASS_MAX = 65536   # cleared when it grows past this (noisy video has many colours)
+_CLASS_MAX = 65536   # cleared when it grows past this (noisy video has many colors)
 DARK_GROUP = -2
 
 
 def _classify(p):
     """(group, weight, brightness) of one pixel: a hue bin 0..HUE_BINS-1,
-    NEUTRAL for near-grey or DARK_GROUP for near-black. Cached, since frames
-    (especially animation) repeat the same colours over and over."""
+    NEUTRAL for near-gray or DARK_GROUP for near-black. Cached, since frames
+    (especially animation) repeat the same colors over and over."""
     r, g, b = p
     mx = max(r, g, b)
     v = mx / 255
     if mx < 25:
-        c = (DARK_GROUP, 0.0, v)          # too dark to have a meaningful colour
+        c = (DARK_GROUP, 0.0, v)          # too dark to have a meaningful color
     else:
         s = (mx - min(r, g, b)) / mx
         if s < MIN_SAT:
@@ -78,7 +78,7 @@ def _classify(p):
 
 def color_groups(rows, crop=(0, 0, 0, 0)):
     """Group the frame's pixels by hue (weight = brightness x saturation).
-    Near-grey pixels go to a separate, weakly weighted neutral group."""
+    Near-gray pixels go to a separate, weakly weighted neutral group."""
     top, bottom, left, right = crop
     gh, gw = len(rows), len(rows[0])
     weight = [0.0] * HUE_BINS
@@ -107,7 +107,7 @@ def color_groups(rows, crop=(0, 0, 0, 0)):
     out.weight, out.nw, out.ns = weight, nw, [nr, ng, nb]
     out.sums = [[sr[k], sg[k], sb[k]] for k in range(HUE_BINS)]
     out.avg = vsum / n if n else 0.0
-    # A group's strength includes half of each neighbour, so a colour that
+    # A group's strength includes half of each neighbor, so a color that
     # straddles two bins isn't split in half.
     out.strength = [weight[k] + 0.5 * (weight[k - 1] + weight[(k + 1) % HUE_BINS]) for k in range(HUE_BINS)]
     return out
@@ -115,7 +115,7 @@ def color_groups(rows, crop=(0, 0, 0, 0)):
 
 def pick_group(groups, prev=None, stick=STICK):
     """The strongest group, or `prev` unless another is `stick` times stronger.
-    NEUTRAL when greys outweigh every colour."""
+    NEUTRAL when grays outweigh every color."""
     st = groups.strength
     best = max(range(HUE_BINS), key=st.__getitem__)
     if prev is not None and prev != NEUTRAL and st[prev] * stick >= st[best]:
@@ -125,7 +125,7 @@ def pick_group(groups, prev=None, stick=STICK):
 
 
 def group_color(groups, choice):
-    """Average colour of a group and its neighbours: always a colour that is
+    """Average color of a group and its neighbors: always a color that is
     on screen (red hair over a blue sky gives red or blue, never purple)."""
     if choice == NEUTRAL or groups.strength[choice] == 0:
         return tuple(c / groups.nw for c in groups.ns) if groups.nw else (0.0, 0.0, 0.0)
@@ -143,22 +143,3 @@ def probe_diff(a, b):
     if not a or not b or len(a) != len(b):
         return 1.0
     return sum(abs(x - y) for x, y in zip(a, b)) / (len(a) * 255)
-
-
-def dominant_color(rows, crop=(0, 0, 0, 0), prev=None):
-    """(rgb, average brightness 0..1, choice) for one frame; pass `choice` back as `prev`."""
-    groups = color_groups(rows, crop)
-    choice = pick_group(groups, prev)
-    return group_color(groups, choice), groups.avg, choice
-
-
-def analyze_frame(rows, letterbox, prev_crop=(0, 0, 0, 0)):
-    """One-shot analysis (no history): (rgb, average brightness, crop)."""
-    crop = find_crop(rows, prev_crop) if letterbox else (0, 0, 0, 0)
-    rgb, avg, _ = dominant_color(rows, crop)
-    return rgb, avg, crop
-
-
-def analyze_frame_cropped(rows, crop):
-    rgb, avg, _ = dominant_color(rows, crop)
-    return rgb, avg, crop

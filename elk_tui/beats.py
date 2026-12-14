@@ -135,6 +135,7 @@ class BeatTracker:
     def bpm(self):
         return 60 / self.period if self.period else None
 
+
 class Sections:
     """Normal / breakdown (kick stopped) / drop (a strong kick returns after a long breakdown).
 

@@ -17,7 +17,8 @@ pyte = pytest.importorskip("pyte")
 pytestmark = pytest.mark.ui
 
 KEY = {"up": b"\x1bOA", "down": b"\x1bOB", "right": b"\x1bOC", "left": b"\x1bOD",
-       "F1": b"\x1bOP", "F2": b"\x1bOQ", "F3": b"\x1bOR", "F4": b"\x1bOS", "F5": b"\x1b[15~", "F6": b"\x1b[17~", "F7": b"\x1b[18~", "F8": b"\x1b[19~",
+       "F1": b"\x1bOP", "F2": b"\x1bOQ", "F3": b"\x1bOR", "F4": b"\x1bOS",
+       "F5": b"\x1b[15~", "F6": b"\x1b[17~", "F7": b"\x1b[18~",
        "tab": b"\t", "btab": b"\x1b[Z", "enter": b"\r"}
 
 
@@ -75,8 +76,7 @@ def test_every_page_renders(config):
     t = Term("--demo", "--config", config)
     t.pump(1.5)
     for key, expect in (("F1", "Saturation"), ("F2", "Speed"), ("F3", "Latency"),
-                        ("F4", "Dark glow"), ("F5", "Flash limit"), ("F6", "Bottom LEDs"), ("F7", "AK820 sync"),
-                        ("F8", "Red dim")):
+                        ("F4", "Dark glow"), ("F5", "Bluetooth"), ("F6", "Edge depth"), ("F7", "Red dim")):
         t.keys(key)
         assert expect in t.text, t.text
     assert t.quit() == 0 and b"Traceback" not in t.raw
@@ -85,11 +85,11 @@ def test_every_page_renders(config):
 def test_settings_survive_a_restart(config):
     t = Term("--demo", "--config", config)
     t.pump(1.5)
-    t.keys("8", "F8", "down", "down", "left")   # orange preset; Calibrate page; red gain 100 -> 99
+    t.keys("8", "F7", "down", "down", "left")   # orange preset; Calibrate page; red gain 100 -> 99
     assert "Preset" in t.text or "99%" in t.text
     assert t.quit() == 0
     saved = json.load(open(config))
-    assert saved["gain_r"] == 99 and saved["tab"] == 7 and round(saved["hue"]) == 14
+    assert saved["gain_r"] == 99 and saved["tab"] == 6 and round(saved["hue"]) == 14
     t = Term("--demo", "--config", config)
     t.pump(1.5)
     assert "Red gain" in t.text and "99%" in t.text
@@ -101,11 +101,11 @@ def test_hex_prompt_and_source_toggles(config):
     t.pump(1.5)
     t.keys("#", wait=0.3)
     t.keys(b"00ff00\r")
-    assert "Colour set to #00FF00" in t.text
+    assert "Color set to #00FF00" in t.text
     t.keys("e")
     assert "Effect:" in t.text
     t.keys("e")
-    assert "Source: Colour" in t.text
+    assert "Source: Color" in t.text
     assert t.quit() == 0
 
 

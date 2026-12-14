@@ -1,5 +1,3 @@
-import time
-
 from helpers import FakeLink, wait_for
 
 from elk_tui.device import Proto
@@ -8,8 +6,8 @@ from elk_tui.output import Output
 
 
 class StubSource:
-    def __init__(self, colour):
-        self.colour, self.active, self.activations = colour, False, 0
+    def __init__(self, color):
+        self.color, self.active, self.activations = color, False, 0
 
     def activate(self, now):
         self.active = True
@@ -19,7 +17,7 @@ class StubSource:
         self.active = False
 
     def tick(self, now):
-        return self.colour
+        return self.color
 
 
 def test_switching_sources(settings):
@@ -43,7 +41,7 @@ def test_switching_sources(settings):
         engine.resync()
         assert wait_for(lambda: link.last("bri") is not None and link.last("power") is not None)
         settings.source = "unknown"
-        assert wait_for(lambda: a.active)                  # falls back to colour
+        assert wait_for(lambda: a.active)                  # falls back to color
     finally:
         engine.stop()
     assert not engine.error and not a.active

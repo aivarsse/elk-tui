@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "elk-tui"
-version = "0.5.1"
-description = "Terminal UI for ELK-BLEDOM Bluetooth RGB LED controllers: colours, effects, music and movie sync"
+version = "0.6.0"
+description = "Terminal UI for ELK-BLEDOM Bluetooth RGB LED controllers: colors, effects, music and movie sync, AK820 keyboard"
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = [
@@ -16,8 +16,7 @@ dependencies = [
 [project.optional-dependencies]
 screen = ["mss"]                 # movie mode on X11, Windows, macOS
 wayland = ["jeepney>=0.7"]       # movie mode on KDE / GNOME Wayland (plus GStreamer, see README)
-strip = ["pyserial"]             # addressable LED strip on an ESP32 over USB
-all = ["mss", "jeepney>=0.7", "pyserial"]
+all = ["mss", "jeepney>=0.7"]
 test = ["pytest>=7", "pyte"]
 
 [project.scripts]

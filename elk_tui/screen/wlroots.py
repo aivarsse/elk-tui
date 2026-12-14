@@ -27,6 +27,7 @@ class GrimGrabber:
     def close(self):
         pass
 
+
 def parse_ppm(data):
     if not data.startswith(b"P6"):
         raise ScreenError("unexpected image format from grim")

@@ -1,7 +1,7 @@
 """The UI's pages: which rows each shows and what status it prints.
 
 Pages read state for display and change it only through the Controller.
-They don't use curses: text styles are names ("dim", "alert", colour names)
+They don't use curses: text styles are names ("dim", "alert", color names)
 that the canvas turns into terminal attributes. To add a page, subclass
 Page and append it to PAGES.
 """
@@ -22,7 +22,7 @@ def source_label(settings):
         return f"Music: {Music.MODES[s.music_mode % len(Music.MODES)]}"
     if s.source == "screen":
         return f"Screen: {ScreenSource.MODES[s.screen_mode % len(ScreenSource.MODES)]}"
-    return "Colour"
+    return "Color"
 
 
 class Page:
@@ -39,7 +39,6 @@ class Page:
         """Lines of (text, style) shown under the rows."""
         return []
 
-    # helpers
     def setting(self, label, key, **kw):
         """Slider/toggle bound straight to a setting with no side effects."""
         kind = "toggle" if isinstance(Settings.DEFAULTS[key], bool) else "slider"
@@ -81,7 +80,7 @@ class ColorPage(Page):
     def info(self, now):
         rgb = base_rgb(self.s)
         presets = "  ".join(f"{k}:{v[0]}" for k, v in PRESETS.items())
-        return [("Colour #{:02X}{:02X}{:02X}  rgb({}, {}, {})".format(*rgb, *rgb), None), (presets, "dim")]
+        return [("Color #{:02X}{:02X}{:02X}  rgb({}, {}, {})".format(*rgb, *rgb), None), (presets, "dim")]
 
 
 class EffectsPage(Page):
@@ -158,7 +157,9 @@ class MoviePage(Page):
                     ("Capture: X11/Windows/macOS via mss; KDE/GNOME Wayland via the screen-sharing", "dim"),
                     ("portal (asks once: share a screen, or just the player window); Sway/Hyprland via grim.", "dim")]
         t, b, l, r = sc.crop
-        bars = f"letterbox top {t} bottom {b} left {l} right {r} of {sc.grid_h} rows" if any(sc.crop) else "no letterbox"
+        bars = "no letterbox"
+        if any(sc.crop):
+            bars = f"letterbox top {t} bottom {b} left {l} right {r} of {sc.grid_h} rows"
         return [(f"Capture: {sc.status}", None),
                 (f"Scene brightness {sc.scene * 100:3.0f}%   {bars if sc.movie else ''}", None)]
 
@@ -174,6 +175,7 @@ class SetupPage(Page):
             self.setting("Update rate", "rate", lo=5, hi=50, step=5, big=15, unit="/s", style="cyan"),
             Row("Night light", "toggle", lambda: s.night_light, c.set_night_light),
             Row("Night strength", "slider", lambda: s.night_strength, c.set_night_strength, unit="%", style="yellow"),
+            Row("Bluetooth", "toggle", lambda: s.output_ble, c.set_output_ble),
             Row("Write gap", "slider", lambda: s.ble_gap, c.set_ble_gap, lo=8, hi=50, step=1, big=5,
                 unit="ms", style="cyan"),
             Row("Protocol", "choice", lambda: 0 if s.variant == 0 else 1,
@@ -185,50 +187,10 @@ class SetupPage(Page):
     def info(self, now):
         s, c = self.s, self.ctl
         night = c.night.status if (c.night is not None and s.night_light) else "not followed"
-        return [("Colour calibration (white balance, dim tints, black) is on F8 Calibrate.", None),
+        return [("Color calibration (white balance, dim tints, black) is on F7 Calibrate.", None),
                 (f"Flashes in the last second: {c.output.flash_rate(now)}    Night light: {night}", None),
                 (f"Saved device: {s.address or '-'}    Last TX: {c.link.last_tx or '-'}", "dim"),
                 (f"Settings: {s.path or '(not saved)'}", "dim")]
-
-
-class StripPage(Page):
-    """Outputs and the addressable strip's layout (as seen from the front)."""
-    title = "Strip"
-    STARTS = ("bottom-left", "bottom-right", "top-right", "top-left")
-
-    def rows(self):
-        s, c = self.s, self.ctl
-        ports = ["auto"] + list(c.strip.available if c.strip is not None else [])
-        if s.strip_port not in ports:
-            ports.append(s.strip_port)
-        count = lambda label, key: Row(label, "slider", lambda: getattr(s, key),
-                                       lambda v: c.set_strip(key, v), lo=0, hi=150, step=1, big=10, style="cyan")
-        return [
-            Row("Bluetooth", "toggle", lambda: s.output_ble, c.set_output_ble),
-            Row("USB strip", "toggle", lambda: s.output_strip, c.set_output_strip),
-            Row("Port", "choice", lambda: ports.index(s.strip_port), lambda i: c.set_strip_port(ports[i]), options=ports),
-            count("Bottom LEDs", "leds_bottom"),
-            count("Right LEDs", "leds_right"),
-            count("Top LEDs", "leds_top"),
-            count("Left LEDs", "leds_left"),
-            Row("Starts at", "choice", lambda: self.STARTS.index(s.strip_start),
-                lambda i: c.set_strip("strip_start", self.STARTS[i]), options=list(self.STARTS)),
-            Row("Direction", "choice", lambda: 0 if s.strip_dir == "cw" else 1,
-                lambda i: c.set_strip("strip_dir", ("cw", "ccw")[i]), options=["clockwise", "counter-clockwise"]),
-            Row("Start offset", "slider", lambda: s.strip_offset, lambda v: c.set_strip("strip_offset", v),
-                lo=0, hi=300, step=1, big=10, style="cyan"),
-            Row("Edge depth", "slider", lambda: s.zone_depth, lambda v: c.set_strip("zone_depth", v),
-                lo=5, hi=50, step=1, big=5, unit="%", style="magenta"),
-            Row("Test layout", "action", action=c.test_layout),
-        ]
-
-    def info(self, now):
-        s, c = self.s, self.ctl
-        total = s.leds_bottom + s.leds_right + s.leds_top + s.leds_left
-        status = c.strip.status if (c.strip is not None and s.output_strip) else "off"
-        return [(f"Strip: {status}    {total} LEDs", None),
-                ("As seen from the front. Test layout: bottom red, right green, top blue, left white,", "dim"),
-                ("first LED yellow. Movie mode colours each LED; other modes fill the strip.", "dim")]
 
 
 class KeysPage(Page):
@@ -242,6 +204,7 @@ class KeysPage(Page):
             Row("AK820 sync", "toggle", lambda: s.output_keyboard, c.set_output_keyboard),
             Row("Movie mode", "choice", lambda: self.MODES.index(s.kbd_mode),
                 lambda i: c.set_kbd_mode(self.MODES[i]), options=["Uniform", "Bottom edge", "Mini screen"]),
+            self.setting("Edge depth", "zone_depth", lo=5, hi=50, step=1, big=5, unit="%", style="magenta"),
             Row("Test", "action", action=c.test_keyboard),
         ]
 
@@ -249,25 +212,28 @@ class KeysPage(Page):
         s, c = self.s, self.ctl
         status = c.keyboard.status if (c.keyboard is not None and s.output_keyboard) else "off"
         return [(f"Keyboard: {status}", None),
-                ("Uniform: exactly the controller's colour. Bottom edge: each key shows the picture", "dim"),
-                ("above it, continuing the strip. Mini screen: the keyboard as a tiny copy of the picture.", "dim"),
-                ("Other modes fill the keyboard with their colour. Only live colours are sent (never", "dim"),
+                ("Uniform: exactly the controller's color. Bottom edge: each key shows the bottom of the", "dim"),
+                ("picture above it (Edge depth: how far up). Mini screen: a tiny copy of the picture.", "dim"),
+                ("Other modes fill the keyboard with their color. Only live colors are sent (never", "dim"),
                 ("stored); when sync stops, the keyboard's own lighting comes back by itself.", "dim")]
 
 
 class CalibratePage(Page):
     """Make the lights match: the same test patch on all of them, per-device corrections."""
     title = "Calibrate"
-    DEVICES = ("ble", "strip", "kb")
+    DEVICES = ("ble", "kb")
+
+    def cal(self, label, name, style, lo, hi, big=5, unit="%"):
+        """Slider for calibration value `name` of the chosen device."""
+        c = self.ctl
+        return Row(label, "slider", lambda: getattr(self.s, c.cal_key(name)), lambda v: c.set_cal(name, v),
+                   lo=lo, hi=hi, step=1, big=big, unit=unit, style=style)
 
     def rows(self):
-        s, c = self.s, self.ctl
-        cal = lambda label, name, style, lo, hi, step=1, big=5, unit="%": Row(
-            label, "slider", lambda: getattr(s, c.cal_key(name)), lambda v: c.set_cal(name, v),
-            lo=lo, hi=hi, step=step, big=big, unit=unit, style=style)
+        s, c, cal = self.s, self.ctl, self.cal
         return [
             Row("Device", "choice", lambda: self.DEVICES.index(s.cal_device),
-                lambda i: c.set("cal_device", self.DEVICES[i]), options=["Controller", "USB strip", "Keyboard"]),
+                lambda i: c.set("cal_device", self.DEVICES[i]), options=["Controller", "Keyboard"]),
             Row("Test patch", "choice", c.patch_choice, c.set_patch, options=[n for n, _ in PATCHES]),
             cal("Red gain", "gain_r", "red", 0, 100),
             cal("Green gain", "gain_g", "green", 0, 100),
@@ -280,12 +246,12 @@ class CalibratePage(Page):
         ]
 
     def info(self, now):
-        return [("Pick the light to correct as Device; the others are the reference. Same brightness on both.", None),
-                ("1 White: lower the strongest gain until white matches.  2 Grey 10%: move the dim", "dim"),
-                ("sliders until the dim grey matches (lower the channel that tints it).  3 Grey 4%: check", "dim"),
+        return [("Pick the light to correct as Device; the other is the reference. Same brightness on both.", None),
+                ("1 White: lower the strongest gain until white matches.  2 Gray 10%: move the dim", "dim"),
+                ("sliders until the dim gray matches (lower the channel that tints it).  3 Gray 4%: check", "dim"),
                 ("the dark-scene glow; raise Black cutoff if one light can't go that dim cleanly.", "dim"),
                 ("Patches skip night light. Night light off while calibrating is easiest.", "dim")]
 
 
-PAGES = [ColorPage, EffectsPage, MusicPage, MoviePage, SetupPage, StripPage, KeysPage, CalibratePage]
+PAGES = [ColorPage, EffectsPage, MusicPage, MoviePage, SetupPage, KeysPage, CalibratePage]
 Settings.limit("tab", len(PAGES))

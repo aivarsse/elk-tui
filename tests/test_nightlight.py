@@ -49,7 +49,7 @@ class StubNight:
     kelvin = 3400
 
 
-def test_output_warms_every_colour(settings):
+def test_output_warms_every_color(settings):
     link = FakeLink()
     out = Output(link, Proto(0), settings, StubNight())
     out.emit((255, 255, 255), 0.0)

@@ -1,4 +1,4 @@
-"""Engine: ticks the active source and pushes its colour through Output."""
+"""Engine: ticks the active source and pushes its color to the lights."""
 import threading
 import time
 from typing import Optional, Protocol, Tuple
@@ -12,7 +12,7 @@ class Source(Protocol):
     activate(now)   called when the source becomes active, and again on
                     refresh/resync; must be safe to call repeatedly
     deactivate()    stop background work (processes, threads)
-    tick(now)       the colour to show now, or None to leave the lights alone
+    tick(now)       the color to show now, or None to leave the lights alone
                     (e.g. a built-in effect runs on the controller)
     """
 
@@ -24,12 +24,11 @@ class Source(Protocol):
 
 
 class Engine:
-    MIN_GAP = 0.005  # s between ticks; Link.MIN_GAP spaces the Bluetooth writes
+    MIN_GAP = 0.005  # s between ticks; the Link spaces the Bluetooth writes itself
 
     def __init__(self, settings, output, link, proto):
         self.s, self.output, self.link, self.proto = settings, output, link, proto
         self.sources = {}
-        self.strip = None      # StripOutput, optional
         self.keyboard = None   # KeyboardOutput, optional
         self.error = ""
         self._kick = threading.Event()
@@ -71,10 +70,6 @@ class Engine:
         self._resync = True
         self.kick()
 
-    @property
-    def active_name(self):
-        return self._active_name
-
     def _run(self):
         last = 0.0
         while not self._stop:
@@ -83,7 +78,7 @@ class Engine:
             if self._stop:
                 break
             now = time.monotonic()
-            if now - last < self.MIN_GAP:  # Link spaces the actual writes itself
+            if now - last < self.MIN_GAP:
                 time.sleep(self.MIN_GAP - (now - last))
                 now = time.monotonic()
             last = now
@@ -99,8 +94,6 @@ class Engine:
         if resync:
             self.link.send("power", self.proto.power(self.s.power))
             self.link.send("bri", self.proto.brightness(self.s.brightness))
-            if self.strip is not None:
-                self.strip.invalidate()
             if self.keyboard is not None:
                 self.keyboard.invalidate()
         if name != self._active_name or self._gen != self._applied or resync:
@@ -112,15 +105,6 @@ class Engine:
         rgb = self._active.tick(now)
         if rgb is not None and self.s.output_ble:
             self.output.emit(rgb, now)
-        strip = self.strip
-        if strip is not None and self.s.output_strip:
-            pixels = None
-            if hasattr(self._active, "tick_pixels"):
-                pixels = self._active.tick_pixels(now, strip.count)  # per-LED (movie mode)
-            if pixels is not None:
-                strip.emit_pixels(pixels, now)
-            elif rgb is not None or strip.testing(now):
-                strip.fill(rgb or (0, 0, 0), now)                 # one colour for the whole strip
         kb = self.keyboard
         if kb is not None and self.s.output_keyboard:
             keys = None

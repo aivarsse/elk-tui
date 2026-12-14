@@ -1,9 +1,39 @@
-"""Per-LED colours for an addressable strip: each LED shows the picture next
-to it. Pure logic, no I/O."""
+"""Per-key colors for the keyboard: each key shows a region of the picture.
+Pure logic, no I/O."""
+import math
+
 from ..color import clamp, hsv_rgb, rgb_hsv
 
+DARK_V = 0.1     # below this brightness a region's hue is mostly noise: fade it to gray
 _W = {}          # exact (r, g, b) -> (weight, brightness), cached like analyze._CLASS
 _W_MAX = 65536
+
+
+def key_regions(keys, gw, gh, crop=(0, 0, 0, 0), mode="edge", depth=0.15):
+    """Capture-grid regions (x0, x1, y0, y1), half-open, for keys at (x, y) in
+    0..1 on the keyboard, inside letterbox bars.
+
+    mode "edge":   each key shows the bottom edge of the picture above it
+                   (a left-right gradient); `depth` is the fraction of the height
+    mode "screen": the keyboard is a tiny copy of the picture (top row = top)."""
+    top, bottom, left, right = crop
+    X0, X1, Y0, Y1 = left, gw - right, top, gh - bottom
+    W, H = max(1, X1 - X0), max(1, Y1 - Y0)
+    regions = []
+    for _, _, x, y in keys:
+        span = max(1.0, W / 16 * 1.5)
+        cx = X0 + x * W
+        x0, x1 = int(cx - span / 2), int(cx + span / 2 + 0.999)
+        if mode == "screen":
+            h = max(1.0, H / 6 * 1.2)
+            cy = Y0 + (y * 5 + 0.5) / 6 * H
+            y0, y1 = int(cy - h / 2), int(cy + h / 2 + 0.999)
+        else:
+            d = max(1, round(H * depth))
+            y0, y1 = Y1 - d, Y1
+        x0, y0 = max(X0, x0), max(Y0, y0)
+        regions.append((x0, min(X1, max(x1, x0 + 1)), y0, min(Y1, max(y1, y0 + 1))))
+    return regions
 
 
 def _weigh(p):
@@ -17,17 +47,13 @@ def _weigh(p):
     return c
 
 
-DARK_V = 0.1     # below this brightness a region's hue is mostly noise: fade it to grey
-                # (the single colour ignores pixels this dark too: analyze._classify)
-
-
 def zone_colors(rows, regions, sat_boost=1.3, floor=0.0):
-    """One colour per region (x0, x1, y0, y1) of the capture grid.
+    """One color per region (x0, x1, y0, y1) of the capture grid.
 
     A region is small, so a weighted average is fine here (no risk of mixing
-    far-apart colours of the whole screen). Brightness follows the region, so
+    far-apart colors of the whole screen). Brightness follows the region, so
     dark edges stay dark, but never below `floor` (the same dark-scene glow as
-    the single colour). Near-black regions lose their colour: their hue is
+    the single color). Near-black regions lose their color: their hue is
     compression noise, and each kind of LED renders such dim tints differently."""
     out = []
     get = _W.get
@@ -49,14 +75,14 @@ def zone_colors(rows, regions, sat_boost=1.3, floor=0.0):
             continue
         h, s, _ = rgb_hsv((R / W, G / W, B / W))
         v = vs / n
-        s = min(1.0, s * sat_boost) * clamp(v / DARK_V * 2 - 1, 0.0, 1.0)   # grey below DARK_V / 2
+        s = min(1.0, s * sat_boost) * clamp(v / DARK_V * 2 - 1, 0.0, 1.0)   # gray below DARK_V / 2
         out.append(hsv_rgb(h, s, clamp(v * 1.4, floor, 1.0)))
     return out
 
 
 class ZoneSet:
-    """Colours for one set of screen regions (the strip's LEDs or the keyboard's
-    keys): targets from each frame, smoothed per zone like the single colour."""
+    """Colors for the keyboard's keys: targets from each frame, smoothed per key
+    like the single color."""
 
     def __init__(self):
         self.key = None        # what the regions were computed for
@@ -74,9 +100,8 @@ class ZoneSet:
             self.cut = True
 
     def tick(self, now, count, t_noise, t_scene, noise):
-        """Smoothed colours, or None if this set has no matching target. Scene cuts
+        """Smoothed colors, or None if there is no matching target. Scene cuts
         snap; differences below `noise` use t_noise, real changes t_scene."""
-        import math
         tgt = self.target
         if tgt is None or len(tgt) != count:
             return None

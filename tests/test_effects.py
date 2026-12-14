@@ -25,7 +25,7 @@ def run_effect(settings, name, seconds=10):
 
 
 @pytest.mark.parametrize("name", list(SOFT_EFFECTS))
-def test_software_effects_make_valid_colours(settings, name):
+def test_software_effects_make_valid_colors(settings, name):
     settings.speed, settings.hue, settings.sat = 100, 200.0, 100.0
     run_effect(settings, name)
 

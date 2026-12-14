@@ -8,7 +8,7 @@ the AK820:
     reports: [0] report ID 4, [1..2] checksum (little endian) = sum of bytes
     3..63, [3] command, [4] data length, [5..6] offset (little endian),
     [7] status, [8..63] data (up to 56 bytes).
-  * Command 0x12 is a *direct* frame: live colours that are NOT stored in the
+  * Command 0x12 is a *direct* frame: live colors that are NOT stored in the
     keyboard's flash. A frame is 128 slots x R,G,B = 384 bytes, sent as 7
     chunks; the offset field is the byte offset into those 384 bytes.
   * The keyboard echoes every packet; the next chunk must wait for the echo
@@ -85,7 +85,7 @@ def packet(cmd, offset, data):
 
 
 def frame_packets(colors):
-    """Key colours (one per AK820_KEYS entry) -> the 7 direct-frame packets."""
+    """Key colors (one per AK820_KEYS entry) -> the 7 direct-frame packets."""
     rgb = bytearray(SLOTS * 3)
     for (slot, _, _, _), c in zip(AK820_KEYS, colors):
         rgb[slot * 3:slot * 3 + 3] = bytes(to8(c))
@@ -266,7 +266,7 @@ class KeyboardOutput:
         else:
             k = s.brightness / 100
             patch = self.output.patch(now)
-            if patch is not None:       # calibration test colour: no night light, no limiter
+            if patch is not None:       # calibration test color: no night light, no limiter
                 frame = [to8((patch[0] * k, patch[1] * k, patch[2] * k))] * self.count
             else:
                 warm = self.output.warm

@@ -1,4 +1,4 @@
-"""Static colour and effects (software effects run here, built-in ones on the controller)."""
+"""Static color and effects (software effects run here, built-in ones on the controller)."""
 import math
 import random
 
@@ -8,16 +8,17 @@ from .settings import Settings
 
 
 SOFT_EFFECTS = {
-    "Breathing": "Your colour fades in and out.",
-    "Rainbow": "Smooth trip around the colour wheel.",
-    "Color fade": "Crossfades through the preset colours.",
+    "Breathing": "Your color fades in and out.",
+    "Rainbow": "Smooth trip around the color wheel.",
+    "Color fade": "Crossfades through the preset colors.",
     "Candle": "Warm, flickering flame.",
-    "Strobe": "Your colour flashing. Capped by the flash limit.",
+    "Strobe": "Your color flashing. Capped by the flash limit.",
     "Police": "Red/blue double flashes. Capped by the flash limit.",
     "Lightning": "Dim night sky with random lightning strikes.",
 }
 
 EFFECTS = [(n, None) for n in SOFT_EFFECTS] + [(f"Built-in: {n}", c) for c, n in BUILTIN_EFFECTS]
+
 
 class ColorSource:
     def __init__(self, settings):
@@ -31,6 +32,7 @@ class ColorSource:
 
     def tick(self, now):
         return base_rgb(self.s)
+
 
 class EffectSource:
     PALETTE = [rgb for _, rgb in PRESETS.values() if rgb != (255, 255, 255)]

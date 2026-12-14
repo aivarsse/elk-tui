@@ -33,15 +33,15 @@ def test_power_off_sends_off_and_gates_output(ctl):
     assert ctl.link.sent == []
 
 
-def test_colour_change_leaves_a_builtin_effect(ctl, settings):
+def test_color_change_leaves_a_builtin_effect(ctl, settings):
     ctl.select("effect", len(SOFT_EFFECTS))         # a built-in effect
     assert settings.source == "effect"
     assert ctl.apply_preset("1") == "Preset: red"
     assert settings.source == "color" and (settings.hue, settings.sat) == (0.0, 100.0)
 
 
-def test_colour_change_keeps_a_software_effect(ctl, settings):
-    ctl.select("effect", 0)                         # Breathing uses your colour
+def test_color_change_keeps_a_software_effect(ctl, settings):
+    ctl.select("effect", 0)                         # Breathing uses your color
     ctl.apply_preset("3")
     assert settings.source == "effect"
 
@@ -55,9 +55,9 @@ def test_select_and_toggle_sources(ctl, settings):
 
 
 @pytest.mark.parametrize("text, rgb", [("ff8000", (255, 128, 0)), ("#f80", (255, 136, 0)), ("000000", (0, 0, 0))])
-def test_hex_colours(ctl, settings, text, rgb):
+def test_hex_colors(ctl, settings, text, rgb):
     from elk_tui.color import base_rgb
-    assert ctl.set_hex(text).startswith("Colour set")
+    assert ctl.set_hex(text).startswith("Color set")
     assert base_rgb(settings) == rgb
 
 
@@ -67,7 +67,7 @@ def test_bad_hex_is_reported(ctl, text):
 
 
 def test_gain_shows_white_patch(ctl, settings):
-    ctl.set_gain("r", 80)
+    ctl.set_cal("gain_r", 80)
     assert settings.gain_r == 80 and ctl.patch_choice() == 1            # White
     ctl.output.emit((0, 0, 255), time.monotonic())
     assert ctl.link.last("mode") == Proto(0).color(204, 255, 255)   # white, calibrated
@@ -77,7 +77,7 @@ def test_calibration_targets_the_chosen_device(ctl, settings):
     ctl.set("cal_device", "kb")
     ctl.set_cal("dim_r", 60)
     assert settings.kb_dim_r == 60 and settings.dim_r == 100
-    assert ctl.patch_choice() == 3                                    # Grey 10% to judge "dim" on
+    assert ctl.patch_choice() == 3                                    # Gray 10% to judge "dim" on
     ctl.set_cal("black", 12)                                          # keeps the chosen patch
     assert settings.kb_black == 12 and ctl.patch_choice() == 3
     assert ctl.reset_cal().endswith("reset")
@@ -93,7 +93,7 @@ def test_patch_skips_night_light_and_times_out(ctl, settings):
     ctl.output.emit((0, 0, 0), now)
     assert ctl.link.last("mode") == Proto(0).color(255, 255, 255)   # not warmed
     assert ctl.output.patch(now + ctl.output.PATCH_SECONDS + 1) is None
-    assert ctl.set_patch(0) == "Live colours" and ctl.patch_choice() == 0
+    assert ctl.set_patch(0) == "Live colors" and ctl.patch_choice() == 0
 
 
 def test_variant_and_speed(ctl, settings):

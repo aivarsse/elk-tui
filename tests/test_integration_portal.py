@@ -4,7 +4,6 @@ green test "screen". Needs dbus-daemon, pipewire, wireplumber, pw-cli,
 GStreamer with pipewiresrc, and jeepney."""
 import json
 import os
-import shutil
 import signal
 import subprocess
 import sys
@@ -109,7 +108,7 @@ def portal(session):
         procs.append(subprocess.Popen([sys.executable, script or os.path.join(FAKES, "fake_portal.py")], env=env,
                                       stderr=subprocess.DEVNULL))
         time.sleep(0.8)
-        return lambda: [json.loads(l) for l in open(session["log"])]
+        return lambda: [json.loads(ln) for ln in open(session["log"])]
     yield start
     for p in procs:
         p.kill()
@@ -123,7 +122,7 @@ def screen(settings):
     src.deactivate()
 
 
-def test_capture_colour_letterbox_and_token(screen_node, portal, screen, settings):
+def test_capture_color_letterbox_and_token(screen_node, portal, screen, settings):
     log = portal(node=screen_node[1])
     screen.activate(time.monotonic())
     assert wait_for(lambda: screen.target is not None, 10), screen.status
@@ -225,8 +224,8 @@ def test_dark_scene_is_not_reported_as_a_capture_problem(screen_node, portal, sc
     assert "black" not in screen.status, screen.status
 
 
-def test_frames_are_analysed_as_they_arrive(live_node, portal, screen):
-    """Event-driven capture: each new frame is analysed right away, none are skipped."""
+def test_frames_are_analyzed_as_they_arrive(live_node, portal, screen):
+    """Event-driven capture: each new frame is analyzed right away, none are skipped."""
     from elk_tui.screen import capture
     import elk_tui.screen.source as source
     grabbers = []
